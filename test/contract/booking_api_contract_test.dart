@@ -44,6 +44,7 @@ Map<String, Map<String, Object>> eventRules(String at) => {
 
 final order = {
   'id': 1,
+  'reference': 'BK-7Q4M-2X9C',
   'total_cents': 3500,
   'created_at': '2026-11-27T16:00:00+00:00',
   'items': [
@@ -52,6 +53,7 @@ final order = {
 };
 Map<String, Map<String, Object>> orderRules(String at) => {
       '$at.id': integer,
+      '$at.reference': regex(r'^BK-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$'),
       '$at.total_cents': integer,
       '$at.created_at': anyType,
       '$at.items': eachLike(),
@@ -456,5 +458,34 @@ void main() {
       ),
       throwsA(apiError(404)),
     );
+  });
+
+  test("cancelling one of the buyer's orders", () async {
+    final cancelled = await recorded(
+      Interaction(
+        description: 'a request from the buyer to cancel their order',
+        state: 'the buyer has an order',
+        method: 'POST',
+        path: '/orders/1/cancel',
+        pathExpression: r'/orders/${orderId}/cancel',
+        headers: {...acceptJson, 'X-API-Key': buyer},
+        status: 200,
+        responseBody: {
+          ...order,
+          'status': 'cancelled',
+          'cancelled_at': '2026-11-28T16:00:00+00:00',
+          'refund_cents': 3500,
+        },
+        // status must be exactly "cancelled"; the rest is checked by type.
+        responseRules: {
+          ...orderRules(r'$'),
+          r'$.cancelled_at': anyType,
+          r'$.refund_cents': integer,
+        },
+      ),
+      (api) => api.cancelOrder(1, buyer),
+    );
+    expect(cancelled.isCancelled, isTrue);
+    expect(cancelled.refundCents, 3500);
   });
 }

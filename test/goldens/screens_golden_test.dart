@@ -1,5 +1,6 @@
 import 'package:booking_mobile/app.dart';
 import 'package:booking_mobile/screens/event_screen.dart' show clockNow;
+import 'package:booking_mobile/screens/order_screen.dart';
 import 'package:booking_mobile/screens/orders_screen.dart';
 import 'package:booking_mobile/screens/sign_in_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,5 +112,29 @@ void main() {
     phone(tester);
     await pumpApp(tester, backend: FakeBackend.showcase(), home: const SignInScreen());
     await shot('sign_in');
+  });
+
+  testWidgets('cancelling an order: the confirm dialog', (tester) async {
+    phone(tester);
+    final backend = FakeBackend.showcase();
+    final order = await backend.api().createOrder(
+        [backend.seatId('B-3'), backend.seatId('B-4')], 'key-user-1');
+    await pumpApp(tester,
+        backend: backend, signedInAs: 'key-user-1', home: OrderScreen(orderId: order.id));
+    await tester.tap(find.byKey(const ValueKey('cancel-order')));
+    await tester.pumpAndSettle();
+    await shot('cancel_dialog');
+  });
+
+  testWidgets('a cancelled order', (tester) async {
+    phone(tester);
+    final now = DateTime.utc(2026, 11, 27, 16, 42);
+    final backend = FakeBackend.showcase()..now = () => now;
+    final api = backend.api();
+    final order = await api.createOrder([backend.seatId('B-3')], 'key-user-1');
+    await api.cancelOrder(order.id, 'key-user-1');
+    await pumpApp(tester,
+        backend: backend, signedInAs: 'key-user-1', home: OrderScreen(orderId: order.id));
+    await shot('order_cancelled');
   });
 }

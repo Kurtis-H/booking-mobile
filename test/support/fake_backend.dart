@@ -265,6 +265,14 @@ class FakeBackend {
     }
     if (path.isNotEmpty && path[0] == 'orders') {
       if (user == null) return json({'detail': 'Unknown API key'}, 401);
+      if (request.method == 'POST' && path.length == 3 && path[2] == 'cancel') {
+        final order = orders
+            .where((o) => o['id'] == int.tryParse(path[1]) && o['owner'] == user)
+            .firstOrNull;
+        if (order == null) return notFound('Order');
+        final (body, status) = _cancel(order);
+        return json(body, status);
+      }
       if (request.method == 'POST') {
         if (failNextOrderWith != null) {
           final status = failNextOrderWith!;
@@ -286,9 +294,19 @@ class FakeBackend {
         for (final s in chosen) {
           s!['status'] = 'sold';
         }
+        final starts = chosen
+            .map((s) => DateTime.parse(
+                events.firstWhere((e) => e['id'] == s!['event'])['starts_at']! as String))
+            .toList()
+          ..sort();
         final order = <String, Object>{
           'id': orders.length + 1,
+          'reference': referenceFor(orders.length + 1),
           'owner': user,
+          'status': 'paid',
+          'refund_cents': 0,
+          if (starts.isNotEmpty)
+            'cancel_by': starts.first.subtract(const Duration(hours: 24)).toIso8601String(),
           'total_cents': chosen.fold<int>(0, (sum, s) => sum + (s!['price_cents']! as int)),
           'created_at': DateTime.utc(2026, 11, 26, 15).toIso8601String(),
           'items': [
@@ -312,4 +330,31 @@ class FakeBackend {
   }
 
   Map<String, Object> _public(Map<String, Object> o) => Map.of(o)..remove('owner');
+
+  /// BK-7Q4M-2223 for order 1: real references are random; these are predictable.
+  static String referenceFor(int id) =>
+      'BK-7Q4M-${id.toString().padLeft(4, '0').split('').map((d) => '23456789AB'[int.parse(d)]).join()}';
+
+  /// Cancel as the API does: refund in full, put the seats back on sale.
+  (Object, int) _cancel(Map<String, Object> order) {
+    if (order['status'] == 'cancelled') {
+      return ({'detail': 'This order is already cancelled'}, 409);
+    }
+    final cancelBy = order['cancel_by'] as String?;
+    if (cancelBy != null && !now().isBefore(DateTime.parse(cancelBy))) {
+      return (
+        {'detail': 'Cancellations close 24 hours before the event. Contact support for help.'},
+        409,
+      );
+    }
+    for (final item in order['items']! as List<Object?>) {
+      final seatId = (item! as Map)['seat_id'];
+      seats.firstWhere((s) => s['id'] == seatId)['status'] = 'available';
+    }
+    order
+      ..['status'] = 'cancelled'
+      ..['cancelled_at'] = now().toUtc().toIso8601String()
+      ..['refund_cents'] = order['total_cents']!;
+    return (_public(order), 200);
+  }
 }

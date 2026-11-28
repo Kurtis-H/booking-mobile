@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/booking_api.dart';
 import '../api/models.dart';
+import '../logic/clock.dart';
 import '../logic/errors.dart';
 import '../logic/format.dart';
 import '../logic/selection.dart';
@@ -15,11 +16,11 @@ import '../widgets/status.dart';
 import 'order_screen.dart';
 import 'sign_in_screen.dart';
 
+// Tests set the clock through this screen, as before the clock had its own file.
+export '../logic/clock.dart' show clockNow;
+
 const seatsPerPage = 100;
 
-/// The time, for the hold countdown. Tests move it forward to run a hold out.
-@visibleForTesting
-DateTime Function() clockNow = DateTime.now;
 
 class EventScreen extends StatefulWidget {
   const EventScreen({super.key, required this.eventId});

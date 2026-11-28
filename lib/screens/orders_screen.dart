@@ -68,18 +68,33 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Order #${order.id}',
-                                    style: Theme.of(context).textTheme.titleMedium),
+                                Row(
+                                  children: [
+                                    Text('Order #${order.id}',
+                                        style: Theme.of(context).textTheme.titleMedium),
+                                    if (order.isCancelled) ...[
+                                      const SizedBox(width: 8),
+                                      const _CancelledChip(),
+                                    ],
+                                  ],
+                                ),
                                 Text(
-                                  '${pluralize(order.items.length, 'seat')} · '
-                                  '${formatDateTime(order.createdAt)}',
+                                  '${order.summary} · ${formatDateTime(order.createdAt)}',
                                   style: const TextStyle(color: Palette.muted),
                                 ),
                               ],
                             ),
                           ),
-                          Text(formatCents(order.totalCents),
-                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            order.isCancelled
+                                ? '${formatCents(order.refundCents)}\nrefunded'
+                                : formatCents(order.totalCents),
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: order.isCancelled ? Palette.bad : null,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -88,6 +103,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
               },
             );
           },
+        ),
+      );
+}
+
+class _CancelledChip extends StatelessWidget {
+  const _CancelledChip();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Palette.badSoft,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: const Text(
+          'Cancelled',
+          style: TextStyle(color: Palette.bad, fontSize: 12, fontWeight: FontWeight.w600),
         ),
       );
 }
