@@ -142,7 +142,7 @@ void main() {
       await tester.tap(find.text('Use the demo account'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('order-confirmation')), findsOneWidget);
-      expect(app.session.apiKey, Session.demoKey);
+      expect(app.session.usesSession, isTrue);
     });
 
     testWidgets('loads more seats on request', (tester) async {
@@ -163,19 +163,43 @@ void main() {
   });
 
   group('sign in and orders', () {
-    testWidgets('rejects an unknown key and an empty box', (tester) async {
-      await pumpApp(tester);
+    Future<void> openSignIn(WidgetTester tester) async {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
+    }
 
+    Future<void> signIn(WidgetTester tester, String email, String password) async {
+      await tester.enterText(find.byKey(const ValueKey('email-field')), email);
+      await tester.enterText(find.byKey(const ValueKey('password-field')), password);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter an API key.'), findsOneWidget);
+    }
 
-      await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-nobody');
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
-      expect(find.text("That API key wasn't recognized."), findsOneWidget);
+    testWidgets('asks for both fields before calling the API', (tester) async {
+      final app = await pumpApp(tester);
+      await openSignIn(tester);
+      await signIn(tester, 'user1@example.test', '');
+      expect(find.text('Enter your email and password.'), findsOneWidget);
+      expect(app.backend.requests.where((r) => r.contains('/auth/')), isEmpty);
+    });
+
+    testWidgets('a wrong password and an unknown email get the same message', (tester) async {
+      await pumpApp(tester);
+      await openSignIn(tester);
+      await signIn(tester, 'user1@example.test', 'not the right password');
+      expect(find.text(FakeBackend.loginFailed), findsOneWidget);
+      await signIn(tester, 'nobody@example.test', FakeBackend.demoPassword);
+      expect(find.text(FakeBackend.loginFailed), findsOneWidget);
+    });
+
+    testWidgets('says when to try again after too many wrong passwords', (tester) async {
+      await pumpApp(tester);
+      await openSignIn(tester);
+      for (var n = 0; n < 5; n++) {
+        await signIn(tester, 'user1@example.test', 'wrong guess $n');
+      }
+      await signIn(tester, 'user1@example.test', FakeBackend.demoPassword);
+      expect(find.text('Too many attempts. Please try again in 15 minutes.'), findsOneWidget);
     });
 
     testWidgets('signs in, lists your orders, opens one, signs out', (tester) async {
@@ -185,12 +209,11 @@ void main() {
       await api.createOrder([2, 3], 'key-user-1');
       await api.createOrder([4], 'key-user-2');
 
-      await pumpApp(tester, backend: backend);
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-user-1');
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
+      final app = await pumpApp(tester, backend: backend);
+      await openSignIn(tester);
+      // Email case and surrounding spaces don't matter.
+      await signIn(tester, ' User1@Example.TEST ', FakeBackend.demoPassword);
+      expect(app.session.usesSession, isTrue);
 
       await tester.tap(find.byTooltip('My orders'));
       await tester.pumpAndSettle();
@@ -209,6 +232,84 @@ void main() {
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       expect(find.text('Sign in'), findsOneWidget);
+      // Ended on the server too, so a copy of the token no longer works.
+      expect(backend.sessions.values.single.revoked, isTrue);
+    });
+
+    testWidgets('creates an account and signs you in', (tester) async {
+      final app = await pumpApp(tester);
+      await openSignIn(tester);
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      expect(find.text('At least 12 characters. A short phrase is easy to remember.'),
+          findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('name-field')), 'Ada');
+      await tester.enterText(find.byKey(const ValueKey('email-field')), 'ada@example.test');
+      await tester.enterText(find.byKey(const ValueKey('new-password-field')), 'too short');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use at least 12 characters'), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign out'), findsOneWidget);
+      expect(app.backend.accounts['ada@example.test']?.name, 'Ada');
+    });
+
+    testWidgets('an email that has an account is pointed to sign in', (tester) async {
+      await pumpApp(tester);
+      await openSignIn(tester);
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('name-field')), 'Ada');
+      await tester.enterText(find.byKey(const ValueKey('email-field')), 'user1@example.test');
+      await tester.enterText(
+          find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+      expect(find.text('An account with that email already exists. Sign in instead.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a session ended elsewhere signs you out and says why', (tester) async {
+      final app = await pumpApp(tester);
+      await openSignIn(tester);
+      await signIn(tester, 'user1@example.test', FakeBackend.demoPassword);
+      app.backend.endAllSessions(); // as a password change would
+      await tester.tap(find.byTooltip('My orders'));
+      await tester.pumpAndSettle();
+      expect(app.session.isSignedIn, isFalse);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openSignIn(tester);
+      expect(find.byKey(const ValueKey('session-notice')), findsOneWidget);
+      expect(find.text(Session.sessionEnded), findsOneWidget);
+    });
+
+    testWidgets('testers can still sign in with an API key', (tester) async {
+      final app = await pumpApp(tester);
+      await openSignIn(tester);
+      await tester.tap(find.text('Use an API key instead (for testers)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter an API key.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-nobody');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.pumpAndSettle();
+      expect(find.text("That API key wasn't recognized."), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-user-1');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.pumpAndSettle();
+      expect(app.session.apiKey, 'key-user-1');
+      expect(find.text('Sign out'), findsOneWidget);
     });
 
     testWidgets('empty order history', (tester) async {

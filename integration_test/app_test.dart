@@ -101,7 +101,7 @@ Future<({int id, List<int> seatIds})> newEvent(int seats) async {
 
 Future<Session> signedIn(String key) async {
   final session = Session(BookingApi(baseUrl: base));
-  await withDeadline('sign in', session.signIn(key));
+  await withDeadline('sign in', session.signInWithKey(key));
   return session;
 }
 

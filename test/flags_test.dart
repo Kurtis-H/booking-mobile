@@ -78,7 +78,7 @@ void main() {
       final app = await pumpApp(tester, backend: backend);
       expect(find.byTooltip('Shop'), findsNothing); // a visitor: not in the rollout
 
-      await app.session.signIn(buyer);
+      await app.session.signInWithKey(buyer);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Shop'), findsOneWidget);
 
@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Shop'), findsNothing);
 
-      await app.session.signIn('key-user-2'); // not in the rollout either
+      await app.session.signInWithKey('key-user-2'); // not in the rollout either
       await tester.pumpAndSettle();
       expect(find.byTooltip('Shop'), findsNothing);
     });

@@ -304,3 +304,16 @@ class Flags {
   final bool shop;
   final bool promoCodes;
 }
+
+/// A new session, from signing in or creating an account.
+class SignedIn {
+  const SignedIn({required this.token, required this.expiresAt});
+
+  factory SignedIn.fromJson(Json json) => SignedIn(
+        token: json['token'] as String,
+        expiresAt: DateTime.parse(json['expires_at'] as String),
+      );
+
+  final String token;
+  final DateTime expiresAt;
+}
