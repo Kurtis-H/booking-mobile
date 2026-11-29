@@ -44,14 +44,14 @@ void main() {
     expect(app.backend.orders.single['status'], 'paid');
 
     await tester.tap(find.byKey(const ValueKey('confirm-cancel')));
-    // The snackbar is checked as it appears: settling the screen can run past
-    // its 4 seconds on screen.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 750));
-    expect(find.text(r'Order cancelled. $50.00 will be refunded.'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('order-cancelled')), findsOneWidget);
     expect(find.textContaining(r'$50.00 refunded to your card'), findsOneWidget);
+    // Announced by TalkBack when it appears.
+    final banner = tester.widget<Semantics>(find
+        .ancestor(of: find.byKey(const ValueKey('order-cancelled')), matching: find.byType(Semantics))
+        .first);
+    expect(banner.properties.liveRegion, isTrue);
     expect(find.byKey(const ValueKey('cancel-order')), findsNothing);
     expect(app.backend.seats.where((s) => s['id'] == 1).single['status'], 'available');
   });
