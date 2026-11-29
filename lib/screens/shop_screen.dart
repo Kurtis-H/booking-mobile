@@ -159,8 +159,9 @@ class _ShopScreenState extends State<ShopScreen> {
                         products: snap.data!,
                         basket: _basket,
                         onChanged: () {
-                          if (session.isSignedIn)
+                          if (session.isSignedIn) {
                             unawaited(_basket.reprice(const [], session.apiKey));
+                          }
                         },
                       ),
                       if (session.isSignedIn && session.flags.promoCodes)
