@@ -49,7 +49,6 @@ class _OrderScreenState extends State<OrderScreen> {
     );
     if (confirmed != true || !mounted) return;
     final session = SessionScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _cancelling = true;
       _cancelError = null;
@@ -57,10 +56,8 @@ class _OrderScreenState extends State<OrderScreen> {
     try {
       final cancelled = await session.api.cancelOrder(order.id, session.apiKey ?? '');
       if (!mounted) return;
+      // The cancelled banner replaces the button and announces itself.
       setState(() => _future = Future.value(cancelled));
-      messenger.showSnackBar(SnackBar(
-        content: Text('Order cancelled. ${formatCents(cancelled.refundCents)} will be refunded.'),
-      ));
     } on Object catch (error) {
       if (mounted) setState(() => _cancelError = cancelErrorMessage(error));
     } finally {
@@ -279,7 +276,9 @@ class _CancelSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (order.isCancelled) {
-      return Container(
+      return Semantics(
+        liveRegion: true,
+        child: Container(
         key: const ValueKey('order-cancelled'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -302,6 +301,7 @@ class _CancelSection extends StatelessWidget {
             ),
           ],
         ),
+      ),
       );
     }
     if (!order.canCancelAt(currentTime())) {
