@@ -790,7 +790,7 @@ void main() {
         status: 200,
         responseBody: {'items': <Object>[]},
       ),
-      (api) => withSession(api).listOrders(''),
+      (api) => withSession(api).listOrders(null),
     );
     expect(orders, isEmpty);
   });
@@ -825,7 +825,7 @@ void main() {
           responseBody: errorBody,
           responseRules: errorRules,
         ),
-        (api) => withSession(api).listOrders(''),
+        (api) => withSession(api).listOrders(null),
       ),
       throwsA(apiError(401)),
     );
