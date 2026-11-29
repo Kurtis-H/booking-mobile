@@ -73,9 +73,52 @@ class BookingApi {
   Future<void> releaseHold(int eventId, String apiKey) =>
       _send('DELETE', '/events/$eventId/hold', apiKey: apiKey);
 
-  Future<Order> createOrder(List<int> seatIds, String apiKey) async => Order.fromJson(
-        await _send('POST', '/orders', body: {'seat_ids': seatIds}, apiKey: apiKey) as Json,
+  /// Buy seats, and optionally products (product id -> quantity) with a promo code.
+  Future<Order> createOrder(
+    List<int> seatIds,
+    String apiKey, {
+    Map<int, int> products = const {},
+    String? promoCode,
+  }) async =>
+      Order.fromJson(
+        await _send('POST', '/orders', body: _basket(seatIds, products, promoCode), apiKey: apiKey)
+            as Json,
       );
+
+  /// What a basket would cost, promo code applied, without buying it.
+  Future<Quote> quote(
+    List<int> seatIds,
+    String apiKey, {
+    Map<int, int> products = const {},
+    String? promoCode,
+  }) async =>
+      Quote.fromJson(
+        await _send('POST', '/quote', body: _basket(seatIds, products, promoCode), apiKey: apiKey)
+            as Json,
+      );
+
+  /// An event's add-ons: parking, drink vouchers and so on.
+  Future<List<Product>> eventProducts(int eventId) async =>
+      ((await _send('GET', '/events/$eventId/products')) as List<dynamic>)
+          .map((p) => Product.fromJson(p as Json))
+          .toList();
+
+  /// Merch, sold without a ticket.
+  Future<List<Product>> merch() async => ((await _send('GET', '/products')) as List<dynamic>)
+      .map((p) => Product.fromJson(p as Json))
+      .toList();
+
+  /// The request body for an order or a quote. Empty parts are left out, so a
+  /// seats-only order is the same request the app always sent.
+  static Json _basket(List<int> seatIds, Map<int, int> products, String? promoCode) => {
+        if (seatIds.isNotEmpty) 'seat_ids': seatIds,
+        if (products.isNotEmpty)
+          'products': [
+            for (final entry in products.entries)
+              if (entry.value > 0) {'product_id': entry.key, 'quantity': entry.value},
+          ],
+        if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
+      };
 
   Future<List<Order>> listOrders(String apiKey) async {
     final page = await _send('GET', '/orders?limit=50', apiKey: apiKey) as Json;

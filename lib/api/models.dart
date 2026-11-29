@@ -211,6 +211,67 @@ class Order {
   }
 }
 
+/// Something sold besides seats: an add-on for one event, or merch.
+class Product {
+  const Product({
+    required this.id,
+    required this.eventId,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.priceCents,
+    required this.stockLeft,
+    required this.maxPerOrder,
+  });
+
+  factory Product.fromJson(Json json) => Product(
+        id: json['id'] as int,
+        eventId: json['event_id'] as int?,
+        name: json['name'] as String,
+        description: json['description'] as String? ?? '',
+        category: json['category'] as String,
+        priceCents: json['price_cents'] as int,
+        stockLeft: json['stock_left'] as int?,
+        maxPerOrder: json['max_per_order'] as int,
+      );
+
+  final int id;
+
+  /// The event this is an add-on for; null for merch.
+  final int? eventId;
+  final String name;
+  final String description;
+
+  /// "parking", "food", "merch" and so on.
+  final String category;
+  final int priceCents;
+
+  /// How many are left; null means there's no limit.
+  final int? stockLeft;
+  final int maxPerOrder;
+
+  bool get soldOut => stockLeft == 0;
+
+  /// The most one order can have: the per-order limit, or what's left if less.
+  int get maxQuantity =>
+      stockLeft == null ? maxPerOrder : (stockLeft! < maxPerOrder ? stockLeft! : maxPerOrder);
+}
+
+/// What a basket costs, promo code applied, before it's bought.
+class Quote {
+  const Quote({required this.subtotalCents, required this.discountCents, required this.totalCents});
+
+  factory Quote.fromJson(Json json) => Quote(
+        subtotalCents: json['subtotal_cents'] as int,
+        discountCents: json['discount_cents'] as int,
+        totalCents: json['total_cents'] as int,
+      );
+
+  final int subtotalCents;
+  final int discountCents;
+  final int totalCents;
+}
+
 /// Seats you hold for an event, and when the hold ends.
 class Hold {
   const Hold({required this.eventId, required this.seatIds, required this.expiresAt});

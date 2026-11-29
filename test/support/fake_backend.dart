@@ -143,6 +143,77 @@ class FakeBackend {
     }
   }
 
+  // ------------------------------------------------------------------ shop
+
+  /// How many of each product are left; a product missing here has no limit.
+  /// Add-ons are ids 2e-1 (Parking) and 2e (Drink voucher) for event e.
+  final stock = <int, int>{1001: 3, 1002: 0};
+  final promoUses = <String, int>{};
+
+  static const merchItems = [
+    (id: 1001, name: 'Tour T-shirt', description: 'Soft cotton, one size', price: 2500, max: 4),
+    (id: 1002, name: 'Poster', description: 'A2, signed by the house band', price: 1200, max: 4),
+    (
+      id: 1003,
+      name: 'Tote bag',
+      description: 'Canvas, with the season line-up',
+      price: 1800,
+      max: 4
+    ),
+  ];
+
+  Map<String, Object?> _product(int id) {
+    if (id > 1000) {
+      final m = merchItems.firstWhere((m) => m.id == id);
+      return {
+        'id': id,
+        'event_id': null,
+        'name': m.name,
+        'description': m.description,
+        'category': 'merch',
+        'price_cents': m.price,
+        'stock_left': stock[id],
+        'max_per_order': m.max,
+      };
+    }
+    final eventId = (id + 1) ~/ 2;
+    final parking = id.isOdd;
+    return {
+      'id': id,
+      'event_id': eventId,
+      'name': parking ? 'Parking' : 'Drink voucher',
+      'description': parking ? 'One car, in the venue lot' : 'Any drink at the bar',
+      'category': parking ? 'parking' : 'food',
+      'price_cents': parking ? 1500 : 800,
+      'stock_left': parking ? (stock[id] ?? 40) : null,
+      'max_per_order': parking ? 2 : 10,
+    };
+  }
+
+  bool _productExists(int id) =>
+      merchItems.any((m) => m.id == id) ||
+      (id >= 1 && id <= 2 * events.length && events.any((e) => e['id'] == (id + 1) ~/ 2));
+
+  int? _stockLeft(int id) => _product(id)['stock_left'] as int?;
+
+  /// WELCOME10: 10% off everything. SHOP5: $5 off products over $20. EXPIRED.
+  ({int discount, String? problem}) _promo(String? code, int seatsCents, int productsCents) {
+    if (code == null) return (discount: 0, problem: null);
+    switch (code.toUpperCase()) {
+      case 'WELCOME10':
+        return (discount: (seatsCents + productsCents) ~/ 10, problem: null);
+      case 'SHOP5':
+        if (productsCents < 2000) {
+          return (discount: 0, problem: r'That promo code needs an order of at least $20.00');
+        }
+        return (discount: 500, problem: null);
+      case 'EXPIRED':
+        return (discount: 0, problem: 'That promo code has expired');
+      default:
+        return (discount: 0, problem: "That promo code isn't valid");
+    }
+  }
+
   /// Set to make the next order fail with this status (and optional Retry-After).
   int? failNextOrderWith;
   String? retryAfter;
@@ -183,6 +254,29 @@ class FakeBackend {
             headers: {'content-type': 'application/json', ...headers});
     http.Response notFound(String what) => json({'detail': '$what not found'}, 404);
 
+    if (request.method == 'GET' && path.length == 1 && path[0] == 'products') {
+      return json([for (final m in merchItems) _product(m.id)]);
+    }
+    if (request.method == 'GET' &&
+        path.length == 3 &&
+        path[0] == 'events' &&
+        path[2] == 'products') {
+      final id = int.tryParse(path[1]) ?? 0;
+      if (!events.any((e) => e['id'] == id)) return notFound('Event');
+      return json([_product(2 * id - 1), _product(2 * id)]);
+    }
+    if (request.method == 'POST' && path.length == 1 && path[0] == 'quote') {
+      if (user == null) return json({'detail': 'Unknown API key'}, 401);
+      final priced = _price(user, jsonDecode(request.body) as Map<String, dynamic>);
+      if (priced.error case final error?) return json({'detail': error.$1}, error.$2);
+      return json({
+        'seats_cents': priced.seatsCents,
+        'products_cents': priced.productsCents,
+        'subtotal_cents': priced.seatsCents + priced.productsCents,
+        'discount_cents': priced.discount,
+        'total_cents': priced.seatsCents + priced.productsCents - priced.discount,
+      });
+    }
     if (request.method == 'GET' && path.length == 1 && path[0] == 'events') {
       final page = events
           .skip(offset)
@@ -279,11 +373,12 @@ class FakeBackend {
           return json(
               {'detail': 'failed'}, status, {if (retryAfter != null) 'retry-after': retryAfter!});
         }
-        final ids =
-            ((jsonDecode(request.body) as Map<String, dynamic>)['seat_ids'] as List<dynamic>)
-                .cast<int>();
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final ids = (body['seat_ids'] as List<dynamic>? ?? const []).cast<int>();
         final chosen = ids.map((id) => seats.where((s) => s['id'] == id).firstOrNull).toList();
         if (chosen.any((s) => s == null)) return notFound('Seat');
+        final priced = _price(user, body);
+        if (priced.error case final error?) return json({'detail': error.$1}, error.$2);
         if (chosen.any((s) => s!['status'] != 'available')) {
           return json({'detail': 'One or more seats are already taken'}, 409);
         }
@@ -293,6 +388,11 @@ class FakeBackend {
         for (final s in chosen) {
           s!['status'] = 'sold';
         }
+        for (final line in priced.lines) {
+          final left = _stockLeft(line.id);
+          if (left != null) stock[line.id] = left - line.quantity;
+        }
+        if (priced.code case final code?) promoUses[code] = (promoUses[code] ?? 0) + 1;
         final starts = chosen
             .map((s) => DateTime.parse(
                 events.firstWhere((e) => e['id'] == s!['event'])['starts_at']! as String))
@@ -306,7 +406,18 @@ class FakeBackend {
           'refund_cents': 0,
           if (starts.isNotEmpty)
             'cancel_by': starts.first.subtract(const Duration(hours: 24)).toIso8601String(),
-          'total_cents': chosen.fold<int>(0, (sum, s) => sum + (s!['price_cents']! as int)),
+          'products': [
+            for (final line in priced.lines)
+              {
+                'product_id': line.id,
+                'name': _product(line.id)['name']!,
+                'quantity': line.quantity,
+                'price_cents': _product(line.id)['price_cents']!,
+              }
+          ],
+          'discount_cents': priced.discount,
+          if (priced.code != null) 'promo_code': priced.code!,
+          'total_cents': priced.seatsCents + priced.productsCents - priced.discount,
           'created_at': DateTime.utc(2026, 11, 26, 15).toIso8601String(),
           'items': [
             for (final s in chosen)
@@ -330,6 +441,77 @@ class FakeBackend {
 
   Map<String, Object> _public(Map<String, Object> o) => Map.of(o)..remove('owner');
 
+  /// Price a basket with the API's rules: products exist and are in stock,
+  /// add-ons need a seat at their event, and the promo code can be used.
+  ({
+    int seatsCents,
+    int productsCents,
+    int discount,
+    String? code,
+    List<({int id, int quantity})> lines,
+    (String, int)? error,
+  }) _price(String user, Map<String, dynamic> body) {
+    final seatIds = (body['seat_ids'] as List<dynamic>? ?? const []).cast<int>();
+    final chosen = seats.where((s) => seatIds.contains(s['id'])).toList();
+    final lines = [
+      for (final l in (body['products'] as List<dynamic>? ?? const []))
+        (id: (l as Map)['product_id'] as int, quantity: l['quantity'] as int),
+    ];
+    final seatsCents = chosen.fold<int>(0, (sum, s) => sum + (s['price_cents']! as int));
+    ({
+      int seatsCents,
+      int productsCents,
+      int discount,
+      String? code,
+      List<({int id, int quantity})> lines,
+      (String, int)? error,
+    }) fail(String message, [int status = 409]) => (
+          seatsCents: 0,
+          productsCents: 0,
+          discount: 0,
+          code: null,
+          lines: const [],
+          error: (message, status),
+        );
+
+    if (seatIds.isEmpty && lines.isEmpty) return fail('Order at least one seat or product', 422);
+    var productsCents = 0;
+    for (final line in lines) {
+      if (!_productExists(line.id)) return fail('Product not found', 404);
+      final product = _product(line.id);
+      final left = product['stock_left'] as int?;
+      if (left == 0) return fail('${product['name']} is sold out');
+      if (left != null && line.quantity > left) {
+        return fail('Only $left of ${product['name']} left');
+      }
+      productsCents += (product['price_cents']! as int) * line.quantity;
+      final eventId = product['event_id'] as int?;
+      if (eventId != null) {
+        final here = chosen.any((s) => s['event'] == eventId);
+        final before = orders.any((o) =>
+            o['owner'] == user &&
+            o['status'] == 'paid' &&
+            (o['items']! as List<Object?>).any((i) =>
+                seats.firstWhere((s) => s['id'] == (i! as Map)['seat_id'])['event'] == eventId));
+        if (!here && !before) {
+          return fail(
+              "Add-ons need a seat at their event, in this order or one you've already bought");
+        }
+      }
+    }
+    final code = (body['promo_code'] as String?)?.toUpperCase();
+    final promo = _promo(code, seatsCents, productsCents);
+    if (promo.problem case final problem?) return fail(problem);
+    return (
+      seatsCents: seatsCents,
+      productsCents: productsCents,
+      discount: promo.discount,
+      code: code,
+      lines: lines,
+      error: null,
+    );
+  }
+
   /// BK-7Q4M-2223 for order 1: real references are random; these are predictable.
   static String referenceFor(int id) =>
       'BK-7Q4M-${id.toString().padLeft(4, '0').split('').map((d) => '23456789AB'[int.parse(d)]).join()}';
@@ -349,6 +531,12 @@ class FakeBackend {
     for (final item in order['items']! as List<Object?>) {
       final seatId = (item! as Map)['seat_id'];
       seats.firstWhere((s) => s['id'] == seatId)['status'] = 'available';
+    }
+    for (final line in (order['products'] as List<Object?>?) ?? const []) {
+      final l = line! as Map;
+      final id = l['product_id'] as int;
+      final left = _stockLeft(id);
+      if (left != null) stock[id] = left + (l['quantity'] as int);
     }
     order
       ..['status'] = 'cancelled'

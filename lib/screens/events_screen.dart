@@ -8,6 +8,7 @@ import '../widgets/date_badge.dart';
 import '../widgets/status.dart';
 import 'event_screen.dart';
 import 'orders_screen.dart';
+import 'shop_screen.dart';
 import 'sign_in_screen.dart';
 
 const eventsPerPage = 12;
@@ -45,6 +46,12 @@ class _EventsScreenState extends State<EventsScreen> {
       appBar: AppBar(
         title: const Text('Upcoming events'),
         actions: [
+          IconButton(
+            tooltip: 'Shop',
+            icon: const Icon(Icons.storefront_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => const ShopScreen())),
+          ),
           if (session.isSignedIn) ...[
             IconButton(
               tooltip: 'My orders',
