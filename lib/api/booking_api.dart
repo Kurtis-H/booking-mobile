@@ -77,7 +77,7 @@ class BookingApi {
   }
 
   /// Your hold on this event's seats, or null if you hold none.
-  Future<Hold?> getHold(int eventId, String apiKey) async {
+  Future<Hold?> getHold(int eventId, String? apiKey) async {
     try {
       return Hold.fromJson(await _send('GET', '/events/$eventId/hold', apiKey: apiKey) as Json);
     } on ApiException catch (e) {
@@ -87,18 +87,18 @@ class BookingApi {
   }
 
   /// Hold these seats (replacing any you hold for the event) and restart the timer.
-  Future<Hold> holdSeats(int eventId, List<int> seatIds, String apiKey) async => Hold.fromJson(
+  Future<Hold> holdSeats(int eventId, List<int> seatIds, String? apiKey) async => Hold.fromJson(
         await _send('PUT', '/events/$eventId/hold', body: {'seat_ids': seatIds}, apiKey: apiKey)
             as Json,
       );
 
-  Future<void> releaseHold(int eventId, String apiKey) =>
+  Future<void> releaseHold(int eventId, String? apiKey) =>
       _send('DELETE', '/events/$eventId/hold', apiKey: apiKey);
 
   /// Buy seats, and optionally products (product id -> quantity) with a promo code.
   Future<Order> createOrder(
     List<int> seatIds,
-    String apiKey, {
+    String? apiKey, {
     Map<int, int> products = const {},
     String? promoCode,
   }) async =>
@@ -110,7 +110,7 @@ class BookingApi {
   /// What a basket would cost, promo code applied, without buying it.
   Future<Quote> quote(
     List<int> seatIds,
-    String apiKey, {
+    String? apiKey, {
     Map<int, int> products = const {},
     String? promoCode,
   }) async =>
@@ -146,20 +146,21 @@ class BookingApi {
   Future<Flags> flags(String? apiKey) async =>
       Flags.fromJson(await _send('GET', '/flags', apiKey: apiKey) as Json);
 
-  Future<List<Order>> listOrders(String apiKey) async {
+  Future<List<Order>> listOrders(String? apiKey) async {
     final page = await _send('GET', '/orders?limit=50', apiKey: apiKey) as Json;
     return (page['items'] as List<dynamic>).map((o) => Order.fromJson(o as Json)).toList();
   }
 
-  Future<Order> getOrder(int id, String apiKey) async =>
+  Future<Order> getOrder(int id, String? apiKey) async =>
       Order.fromJson(await _send('GET', '/orders/$id', apiKey: apiKey) as Json);
 
   /// Cancel your order for a full refund (until 24 hours before its first event).
-  Future<Order> cancelOrder(int id, String apiKey) async =>
+  Future<Order> cancelOrder(int id, String? apiKey) async =>
       Order.fromJson(await _send('POST', '/orders/$id/cancel', apiKey: apiKey) as Json);
 
-  /// [apiKey]: a tester's API key. Empty or null means the signed-in session,
-  /// if there is one. [bearer]: this session token instead of the current one.
+  /// Who a request is from, for every method that takes one: [apiKey] is a
+  /// tester's API key; null means the signed-in session, if there is one.
+  /// [bearer]: this session token instead of the current one.
   Future<Object?> _send(
     String method,
     String path, {
@@ -170,7 +171,7 @@ class BookingApi {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Accept'] = 'application/json';
     final session = bearer ?? sessionToken;
-    if (apiKey != null && apiKey.isNotEmpty) {
+    if (apiKey != null) {
       request.headers['X-API-Key'] = apiKey;
     } else if (session != null) {
       request.headers['Authorization'] = 'Bearer $session';

@@ -43,7 +43,7 @@ class Basket extends ChangeNotifier {
 
   /// Apply a code: priced by the API before it counts. A code the API refuses
   /// is not kept, and its reason is shown.
-  Future<void> applyPromo(String code, List<int> seatIds, String apiKey) async {
+  Future<void> applyPromo(String code, List<int> seatIds, String? apiKey) async {
     final wanted = code.trim().toUpperCase();
     if (wanted.isEmpty) return;
     promoProblem = null;
@@ -58,14 +58,15 @@ class Basket extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Re-price after the seats or products change, if a code is applied.
+  /// Re-price after the seats or products change, if a code is applied
+  /// (only someone signed in can apply one).
   Future<void> reprice(List<int> seatIds, String? apiKey) async {
     final code = promoCode;
-    if (code == null || apiKey == null) return;
+    if (code == null) return;
     await _price(seatIds, apiKey, code);
   }
 
-  Future<void> _price(List<int> seatIds, String apiKey, String code) async {
+  Future<void> _price(List<int> seatIds, String? apiKey, String code) async {
     final version = ++_version;
     pricing = true;
     notifyListeners();

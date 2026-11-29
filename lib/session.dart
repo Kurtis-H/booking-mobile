@@ -30,10 +30,10 @@ class Session extends ChangeNotifier {
   /// Why you were signed out, when it wasn't by choice.
   String? notice;
 
-  /// What to pass the API client: a tester's key, or empty when signed in
-  /// with a session (the client sends the session itself). Null when signed out.
-  String? get apiKey => _apiKey ?? (api.sessionToken != null ? '' : null);
-  bool get isSignedIn => apiKey != null;
+  /// A tester's API key, to pass the API client. Null otherwise: signed in
+  /// with a session (the client sends that itself), or signed out.
+  String? get apiKey => _apiKey;
+  bool get isSignedIn => _apiKey != null || api.sessionToken != null;
   bool get usesSession => api.sessionToken != null;
 
   /// Which features are on for this buyer. Everything counts as on until the
