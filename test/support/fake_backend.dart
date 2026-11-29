@@ -342,6 +342,10 @@ class FakeBackend {
 
   BookingApi api() => BookingApi(baseUrl: 'http://fake', client: MockClient(_handle));
 
+  /// The fake as a plain HTTP client, for tests that send their own requests
+  /// (such as replaying the Pact contract against it). Base URL: http://fake.
+  http.Client client() => MockClient(_handle);
+
   List<Map<String, Object>> _available(int eventId) => seats
       .where((s) =>
           s['event'] == eventId && s['status'] == 'available' && heldBy(s['id']! as int) == null)
