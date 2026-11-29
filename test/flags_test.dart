@@ -11,6 +11,14 @@ import 'support/harness.dart';
 const buyer = 'key-user-1';
 Finder byKey(String key) => find.byKey(ValueKey(key));
 
+/// A screen tall enough that the whole page is built, so "not shown" means
+/// not there at all rather than not scrolled to yet.
+void tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(412 * 2, 3000 * 2);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+}
+
 Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.scrollUntilVisible(byKey(key), 200, scrollable: find.byType(Scrollable).first);
   await tester.ensureVisible(byKey(key));
@@ -22,6 +30,7 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 void main() {
   group('feature flags', () {
     testWidgets('everything on: the shop, add-ons and promo codes are offered', (tester) async {
+      tall(tester);
       await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
@@ -30,6 +39,7 @@ void main() {
     });
 
     testWidgets('shop off: no Shop button and no add-ons, but seats still sell', (tester) async {
+      tall(tester);
       final backend = FakeBackend()..setFlag('shop', false);
       final app = await pumpApp(tester, backend: backend, signedInAs: buyer);
       expect(find.byTooltip('Shop'), findsNothing);
@@ -54,6 +64,7 @@ void main() {
     });
 
     testWidgets('promo codes off: no code field', (tester) async {
+      tall(tester);
       final backend = FakeBackend()..setFlag('promo_codes', false);
       await pumpApp(tester, backend: backend, signedInAs: buyer, home: eventHome(1));
       await tester.tap(byKey('seat-R1-1'));
@@ -82,6 +93,7 @@ void main() {
 
     testWidgets('switched off mid-order: says so, catches up, and the seat still sells',
         (tester) async {
+      tall(tester);
       final app = await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
@@ -93,7 +105,8 @@ void main() {
       expect(app.backend.orders, isEmpty);
       expect(find.textContaining('The shop has closed for now'), findsOneWidget);
       expect(byKey('more-1'), findsNothing);
-      expect(find.textContaining('add-on'), findsNothing); // out of the summary too
+      // Out of the summary too: it was "1 seat · 1 add-on".
+      expect(find.text('1 seat · 1 add-on'), findsNothing);
 
       await tester.tap(find.text('Buy 1 seat'));
       await tester.pumpAndSettle();
