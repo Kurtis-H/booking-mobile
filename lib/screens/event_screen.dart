@@ -42,7 +42,7 @@ class _EventScreenState extends State<EventScreen> {
   /// Your hold on this event, if any, and a ticker for its countdown.
   Hold? _hold;
   Timer? _ticker;
-  DateTime _now = clockNow();
+  DateTime _now = currentTime();
   bool _holding = false;
 
   /// Polite news about the hold ("2 seats held for you for 10 minutes.").
@@ -141,14 +141,14 @@ class _EventScreenState extends State<EventScreen> {
     _ticker?.cancel();
     _ticker = null;
     if (hold == null) return;
-    _now = clockNow();
+    _now = currentTime();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
   void _tick() {
     final hold = _hold;
     if (!mounted || hold == null) return;
-    setState(() => _now = clockNow());
+    setState(() => _now = currentTime());
     if (!_now.isBefore(hold.expiresAt)) {
       setState(() {
         _setHold(null);

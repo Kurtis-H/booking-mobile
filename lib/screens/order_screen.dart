@@ -304,7 +304,7 @@ class _CancelSection extends StatelessWidget {
         ),
       );
     }
-    if (!order.canCancelAt(clockNow())) {
+    if (!order.canCancelAt(currentTime())) {
       return Text(
         'Cancellations closed ${formatDateTime(order.cancelBy!)}, 24 hours before the event. '
         "If something's wrong, contact support and quote your reference.",
