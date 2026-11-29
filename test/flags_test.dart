@@ -41,11 +41,7 @@ void main() {
     testWidgets('shop off: no Shop button and no add-ons, but seats still sell', (tester) async {
       tall(tester);
       final backend = FakeBackend()..setFlag('shop', false);
-      final app = await pumpApp(tester, backend: backend, signedInAs: buyer);
-      expect(find.byTooltip('Shop'), findsNothing);
-
-      await tester.pumpWidget(BookingApp(session: app.session, home: eventHome(1)));
-      await tester.pumpAndSettle();
+      await pumpApp(tester, backend: backend, signedInAs: buyer, home: eventHome(1));
       expect(byKey('more-1'), findsNothing);
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
@@ -54,11 +50,15 @@ void main() {
       expect(backend.orders.single['products'], isEmpty);
     });
 
+    testWidgets('shop off: the events list has no Shop button', (tester) async {
+      await pumpApp(tester, backend: FakeBackend()..setFlag('shop', false), signedInAs: buyer);
+      expect(find.byTooltip('Shop'), findsNothing);
+      expect(find.byTooltip('My orders'), findsOneWidget);
+    });
+
     testWidgets('shop off: opening the shop says it is closed', (tester) async {
       final backend = FakeBackend()..setFlag('shop', false);
-      final app = await pumpApp(tester, backend: backend);
-      await tester.pumpWidget(BookingApp(session: app.session, home: const ShopScreen()));
-      await tester.pumpAndSettle();
+      await pumpApp(tester, backend: backend, home: const ShopScreen());
       expect(byKey('shop-closed'), findsOneWidget);
       expect(find.text('Tour T-shirt'), findsNothing);
     });
