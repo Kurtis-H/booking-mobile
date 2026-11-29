@@ -1,4 +1,5 @@
 import 'package:booking_mobile/api/booking_api.dart';
+import 'package:booking_mobile/app.dart';
 import 'package:booking_mobile/logic/errors.dart';
 import 'package:booking_mobile/screens/shop_screen.dart';
 import 'package:flutter_test/flutter_test.dart';

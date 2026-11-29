@@ -481,8 +481,9 @@ class FakeBackend {
       final product = _product(line.id);
       final left = product['stock_left'] as int?;
       if (left == 0) return fail('${product['name']} is sold out');
-      if (left != null && line.quantity > left)
+      if (left != null && line.quantity > left) {
         return fail('Only $left of ${product['name']} left');
+      }
       productsCents += (product['price_cents']! as int) * line.quantity;
       final eventId = product['event_id'] as int?;
       if (eventId != null) {
