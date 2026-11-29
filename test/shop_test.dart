@@ -14,6 +14,9 @@ Finder byKey(String key) => find.byKey(ValueKey(key));
 Future<void> tapKey(WidgetTester tester, String key) async {
   // A list only builds rows near the screen, so scroll until it's there.
   await tester.scrollUntilVisible(byKey(key), 200, scrollable: find.byType(Scrollable).first);
+  // Built isn't the same as on screen: bring it out from under the bottom bar.
+  await tester.ensureVisible(byKey(key));
+  await tester.pumpAndSettle();
   await tester.tap(byKey(key));
   await tester.pumpAndSettle();
 }
@@ -76,8 +79,7 @@ void main() {
       expect(app.backend.requests, contains('POST /quote'));
 
       // Changing the seats re-prices the code.
-      await tester.tap(find.byKey(const ValueKey('seat-R1-3')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'seat-R1-3');
       expect(find.text(r'WELCOME10 · −$7.50'), findsOneWidget);
       expect(find.text(r'Total: $67.50'), findsOneWidget);
 
