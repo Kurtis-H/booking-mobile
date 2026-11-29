@@ -296,7 +296,8 @@ void main() {
       await tester.ensureVisible(find.text('Use an API key instead (for testers)'));
       await tester.tap(find.text('Use an API key instead (for testers)'));
       await tester.pumpAndSettle();
-      final withKey = find.widgetWithText(OutlinedButton, 'Sign in with the key');
+      // Below the fold: in the list's cache extent, so "offstage" to finders by default.
+      final withKey = find.text('Sign in with the key', skipOffstage: false);
       await tester.ensureVisible(withKey);
       await tester.pumpAndSettle();
 
