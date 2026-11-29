@@ -424,38 +424,38 @@ class _EventScreenState extends State<EventScreen> {
                           ? 'Buy ${pluralize(_selected.length, 'seat')}'
                           : 'Sign in to buy ${pluralize(_selected.length, 'seat')}',
               below: [
-                  if (session.isSignedIn && _selected.isNotEmpty && !_holdMatchesSelection)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton(
-                        key: const ValueKey('hold-button'),
-                        onPressed: _holding ? null : _placeHold,
-                        child: Text(
-                          _holding
-                              ? 'Holding…'
-                              : _hold == null
-                                  ? 'Hold for 10 minutes'
-                                  : 'Update hold',
-                        ),
+                if (session.isSignedIn && _selected.isNotEmpty && !_holdMatchesSelection)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(
+                      key: const ValueKey('hold-button'),
+                      onPressed: _holding ? null : _placeHold,
+                      child: Text(
+                        _holding
+                            ? 'Holding…'
+                            : _hold == null
+                                ? 'Hold for 10 minutes'
+                                : 'Update hold',
                       ),
                     ),
-                  if (_hold case final hold?)
-                    HoldBanner(
-                      left: hold.expiresAt.difference(_now),
-                      onRelease: _release,
-                    ),
-                  if (_holdNews case final news?)
-                    Semantics(
-                      liveRegion: true,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          news,
-                          key: const ValueKey('hold-news'),
-                          style: const TextStyle(color: Palette.muted, fontSize: 13),
-                        ),
+                  ),
+                if (_hold case final hold?)
+                  HoldBanner(
+                    left: hold.expiresAt.difference(_now),
+                    onRelease: _release,
+                  ),
+                if (_holdNews case final news?)
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        news,
+                        key: const ValueKey('hold-news'),
+                        style: const TextStyle(color: Palette.muted, fontSize: 13),
                       ),
                     ),
+                  ),
               ],
             ),
     );
