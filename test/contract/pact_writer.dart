@@ -32,6 +32,7 @@ class Interaction {
     this.headers = const {},
     this.body,
     this.bodyExpressions = const {},
+    this.headerExpressions = const {},
     required this.status,
     this.responseBody,
     this.responseRules = const {},
@@ -50,6 +51,9 @@ class Interaction {
 
   /// JSON path in the request body -> provider-state expression.
   final Map<String, String> bodyExpressions;
+
+  /// Header name -> provider-state expression, such as `Bearer ${token}`.
+  final Map<String, String> headerExpressions;
   final int status;
   final Object? responseBody;
 
@@ -63,6 +67,8 @@ class Interaction {
       if (pathExpression != null) 'path': generator(pathExpression!),
       if (bodyExpressions.isNotEmpty)
         'body': {for (final e in bodyExpressions.entries) e.key: generator(e.value)},
+      if (headerExpressions.isNotEmpty)
+        'header': {for (final e in headerExpressions.entries) e.key: generator(e.value)},
     };
     return {
       'description': description,

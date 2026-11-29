@@ -100,6 +100,111 @@ class FakeBackend {
 
   static const validKeys = {'key-user-1', 'key-user-2'};
 
+  /// The real API's seed data: every demo account uses this password.
+  static const demoPassword = 'booking-demo-password';
+  static const loginFailed = 'Email or password is incorrect';
+
+  /// Email -> account. The demo accounts act as the demo keys' buyers.
+  final accounts = <String, ({String owner, String name, String password})>{
+    'user1@example.test': (owner: 'key-user-1', name: 'User 1', password: demoPassword),
+    'user2@example.test': (owner: 'key-user-2', name: 'User 2', password: demoPassword),
+  };
+
+  /// Session token -> whose it is. Signing out revokes it.
+  final sessions = <String, ({String owner, bool revoked})>{};
+
+  /// Failed sign-ins per email; the account locks after 5.
+  final loginFailures = <String, int>{};
+
+  /// End every session, as a password change would.
+  void endAllSessions() {
+    for (final token in sessions.keys.toList()) {
+      sessions[token] = (owner: sessions[token]!.owner, revoked: true);
+    }
+  }
+
+  http.Response? _auth(http.Request request, List<String> path,
+      http.Response Function(Object body, [int status, Map<String, String> headers]) json) {
+    if (path.length != 2 || path[0] != 'auth') return null;
+    Map<String, dynamic> body() =>
+        request.body.isEmpty ? {} : jsonDecode(request.body) as Map<String, dynamic>;
+    String email(Object? value) => value is String ? value.trim().toLowerCase() : '';
+    http.Response started(String owner, String address, int status) {
+      final token = 'fake-session-${sessions.length + 1}';
+      sessions[token] = (owner: owner, revoked: false);
+      return json({
+        'token': token,
+        'expires_at': DateTime.now().toUtc().add(const Duration(hours: 12)).toIso8601String(),
+        'user': {'id': 1, 'name': accounts[address]!.name, 'email': address, 'is_support': false},
+      }, status);
+    }
+
+    switch ((request.method, path[1])) {
+      case ('POST', 'login'):
+        {
+          final b = body();
+          final address = email(b['email']);
+          final password = b['password'];
+          if (address.isEmpty || password is! String || password.isEmpty) {
+            return json({'detail': 'Some fields are missing'}, 422);
+          }
+          if ((loginFailures[address] ?? 0) >= 5) {
+            return json({'detail': 'Too many failed sign-ins; try again later'}, 429,
+                {'retry-after': '900'});
+          }
+          final account = accounts[address];
+          if (account == null || account.password != password) {
+            // Unknown emails count too, so the lock doesn't tell who has an account.
+            loginFailures[address] = (loginFailures[address] ?? 0) + 1;
+            return json({'detail': loginFailed}, 401);
+          }
+          return started(account.owner, address, 200);
+        }
+      case ('POST', 'register'):
+        {
+          final b = body();
+          final address = email(b['email']);
+          final password = b['password'];
+          final name = b['name'] is String ? (b['name'] as String).trim() : '';
+          if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address) ||
+              password is! String ||
+              name.isEmpty) {
+            return json({'detail': 'Some fields are not valid'}, 422);
+          }
+          if (password.length < 12) return json({'detail': 'Use at least 12 characters'}, 400);
+          if (accounts.containsKey(address)) {
+            return json(
+                {'detail': 'An account with that email already exists. Sign in instead.'}, 409);
+          }
+          accounts[address] = (owner: 'account:$address', name: name, password: password);
+          return started('account:$address', address, 201);
+        }
+      case ('POST', 'logout'):
+        {
+          final token = (request.headers['authorization'] ?? request.headers['Authorization'] ?? '')
+              .replaceFirst('Bearer ', '');
+          final session = sessions[token];
+          if (session == null) {
+            return json({'detail': 'Your session has ended. Please sign in again.'}, 401);
+          }
+          sessions[token] = (owner: session.owner, revoked: true);
+          return http.Response('', 204);
+        }
+    }
+    return null;
+  }
+
+  /// Whose request this is: a live session's owner, or a known API key.
+  String? _caller(http.Request request) {
+    final authorization = request.headers['authorization'] ?? request.headers['Authorization'];
+    if (authorization != null && authorization.startsWith('Bearer ')) {
+      final session = sessions[authorization.substring('Bearer '.length)];
+      return session != null && !session.revoked ? session.owner : null;
+    }
+    final key = request.headers['X-API-Key'] ?? request.headers['x-api-key'];
+    return validKeys.contains(key) ? key : null;
+  }
+
   /// Feature flags, as an admin sets them. `onlyFor` stands in for a partial
   /// rollout: those buyers have the feature, and no one else does.
   final flags = <String, ({bool enabled, Set<String>? onlyFor})>{
@@ -262,13 +367,18 @@ class FakeBackend {
     final q = request.url.queryParameters;
     final limit = int.tryParse(q['limit'] ?? '') ?? 20;
     final offset = int.tryParse(q['offset'] ?? '') ?? 0;
-    final key = request.headers['X-API-Key'] ?? request.headers['x-api-key'];
-    final user = validKeys.contains(key) ? key : null;
+    final key = request.headers['X-API-Key'] ??
+        request.headers['x-api-key'] ??
+        request.headers['authorization'] ??
+        request.headers['Authorization'];
+    final user = _caller(request);
 
     http.Response json(Object body, [int status = 200, Map<String, String> headers = const {}]) =>
         http.Response(jsonEncode(body), status,
             headers: {'content-type': 'application/json', ...headers});
     http.Response notFound(String what) => json({'detail': '$what not found'}, 404);
+
+    if (_auth(request, path, json) case final response?) return response;
 
     if (request.method == 'GET' && path.length == 1 && path[0] == 'flags') {
       if (key != null && user == null) return json({'detail': 'Unknown API key'}, 401);

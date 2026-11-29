@@ -16,7 +16,7 @@ Future<({FakeBackend backend, Session session})> pumpApp(
   final session = Session(fake.api());
   // As at launch (main.dart): ask which features are on. Signing in asks again.
   await session.refreshFlags();
-  if (signedInAs != null) await session.signIn(signedInAs);
+  if (signedInAs != null) await session.signInWithKey(signedInAs);
   await tester.pumpWidget(BookingApp(session: session, home: home));
   await tester.pumpAndSettle();
   return (backend: fake, session: session);

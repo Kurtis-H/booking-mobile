@@ -118,7 +118,7 @@ jobs:
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=ci\nstoreFile=ci-release.jks\n' \
             "$pass" "$pass" > key.properties
       - run: flutter build apk --release
-      - name: The release APK is signed with the release key and carries no demo key
+      - name: The release APK is signed with the release key and carries no demo credentials
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -128,9 +128,11 @@ jobs:
             echo "::error::release APK is signed with the debug certificate"; exit 1
           fi
           for lib in $(unzip -Z1 "$apk" | grep '/libapp.so$'); do
-            if unzip -p "$apk" "$lib" | grep -aq "key-user-1"; then
-              echo "::error::demo key found in $lib"; exit 1
-            fi
+            for demo in key-user-1 booking-demo-password user1@example.test; do
+              if unzip -p "$apk" "$lib" | grep -aq "$demo"; then
+                echo "::error::demo credential '$demo' found in $lib"; exit 1
+              fi
+            done
           done
 
   emulator:

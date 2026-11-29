@@ -25,6 +25,20 @@ import 'pact_writer.dart';
 const buyer = 'key-user-98';
 const otherBuyer = 'key-user-99';
 
+// api-performance-lab's sign-in states make a fresh account with this password,
+// and hand back its email or session token.
+const password = 'correct horse battery staple';
+const session = 'a-session-token';
+const bearer = {'Authorization': 'Bearer $session'};
+const bearerFromState = {'Authorization': r'Bearer ${token}'};
+const sendsJson = {...acceptJson, 'Content-Type': 'application/json'};
+
+final signedIn = {'token': session, 'expires_at': '2026-11-30T04:00:00.000000+00:00'};
+final signedInRules = {r'$.token': anyType, r'$.expires_at': anyType};
+
+/// The client, signed in with [session].
+BookingApi withSession(BookingApi api) => api..sessionToken = session;
+
 final pact = PactFile('booking-mobile', 'booking-api');
 
 final event = {
@@ -681,5 +695,139 @@ void main() {
       (api) => api.flags(buyer),
     );
     expect(flags.promoCodes, isTrue);
+  });
+
+  test('signing in with an email and password', () async {
+    final started = await recorded(
+      Interaction(
+        description: 'a sign-in with the right password',
+        state: 'a buyer has an account',
+        method: 'POST',
+        path: '/auth/login',
+        headers: sendsJson,
+        body: {'email': 'buyer@example.test', 'password': password},
+        bodyExpressions: {r'$.email': r'${email}'},
+        status: 200,
+        responseBody: signedIn,
+        responseRules: signedInRules,
+      ),
+      (api) => api.login('buyer@example.test', password),
+    );
+    expect(started.token, session);
+  });
+
+  test('a 401 for a wrong password, with a message for people', () async {
+    await expectLater(
+      recorded(
+        Interaction(
+          description: 'a sign-in with the wrong password',
+          state: 'a buyer has an account',
+          method: 'POST',
+          path: '/auth/login',
+          headers: sendsJson,
+          body: {'email': 'buyer@example.test', 'password': 'not the right password'},
+          bodyExpressions: {r'$.email': r'${email}'},
+          status: 401,
+          responseBody: errorBody,
+          responseRules: errorRules,
+        ),
+        (api) => api.login('buyer@example.test', 'not the right password'),
+      ),
+      throwsA(apiError(401)),
+    );
+  });
+
+  test('creating an account signs you in', () async {
+    final started = await recorded(
+      Interaction(
+        description: 'a sign-up with a new email',
+        state: 'no account uses an email',
+        method: 'POST',
+        path: '/auth/register',
+        headers: sendsJson,
+        body: {'name': 'Ada', 'email': 'new@example.test', 'password': password},
+        bodyExpressions: {r'$.email': r'${email}'},
+        status: 201,
+        responseBody: signedIn,
+        responseRules: signedInRules,
+      ),
+      (api) => api.register('Ada', 'new@example.test', password),
+    );
+    expect(started.token, session);
+  });
+
+  test('a 409 when the email already has an account', () async {
+    await expectLater(
+      recorded(
+        Interaction(
+          description: 'a sign-up with an email that has an account',
+          state: 'a buyer has an account',
+          method: 'POST',
+          path: '/auth/register',
+          headers: sendsJson,
+          body: {'name': 'Ada', 'email': 'buyer@example.test', 'password': password},
+          bodyExpressions: {r'$.email': r'${email}'},
+          status: 409,
+          responseBody: errorBody,
+          responseRules: errorRules,
+        ),
+        (api) => api.register('Ada', 'buyer@example.test', password),
+      ),
+      throwsA(apiError(409)),
+    );
+  });
+
+  test("a signed-in buyer's session works on the buyer's endpoints", () async {
+    final orders = await recorded(
+      Interaction(
+        description: "a request for the buyer's orders with a session",
+        state: 'a buyer is signed in',
+        method: 'GET',
+        path: '/orders',
+        query: {'limit': '50'},
+        headers: {...acceptJson, ...bearer},
+        headerExpressions: bearerFromState,
+        status: 200,
+        responseBody: {'items': <Object>[]},
+      ),
+      (api) => withSession(api).listOrders(''),
+    );
+    expect(orders, isEmpty);
+  });
+
+  test('signing out ends the session', () async {
+    await recorded(
+      Interaction(
+        description: 'a sign-out',
+        state: 'a buyer is signed in',
+        method: 'POST',
+        path: '/auth/logout',
+        headers: {...acceptJson, ...bearer},
+        headerExpressions: bearerFromState,
+        status: 204,
+      ),
+      (api) => api.logout(session),
+    );
+  });
+
+  test('a 401 for a session that has ended', () async {
+    await expectLater(
+      recorded(
+        Interaction(
+          description: "a request for the buyer's orders with an ended session",
+          state: 'a buyer has signed out',
+          method: 'GET',
+          path: '/orders',
+          query: {'limit': '50'},
+          headers: {...acceptJson, ...bearer},
+          headerExpressions: bearerFromState,
+          status: 401,
+          responseBody: errorBody,
+          responseRules: errorRules,
+        ),
+        (api) => withSession(api).listOrders(''),
+      ),
+      throwsA(apiError(401)),
+    );
   });
 }

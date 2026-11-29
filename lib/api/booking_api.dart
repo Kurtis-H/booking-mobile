@@ -34,6 +34,28 @@ class BookingApi {
   final Duration timeout;
   final http.Client _client;
 
+  /// The signed-in session, sent as `Authorization: Bearer` on every request
+  /// that doesn't pass an API key. Set by [Session]; kept in memory only.
+  String? sessionToken;
+
+  /// Called when the API refuses [sessionToken] (it expired, or was ended
+  /// elsewhere, such as by a password change).
+  void Function()? onSessionEnded;
+
+  /// Sign in with an email and password. Starts a session on the server.
+  Future<SignedIn> login(String email, String password) async => SignedIn.fromJson(
+        await _send('POST', '/auth/login', body: {'email': email, 'password': password}) as Json,
+      );
+
+  /// Make an account and sign in to it.
+  Future<SignedIn> register(String name, String email, String password) async => SignedIn.fromJson(
+        await _send('POST', '/auth/register',
+            body: {'name': name, 'email': email, 'password': password}) as Json,
+      );
+
+  /// End this session on the server, so the token stops working everywhere.
+  Future<void> logout(String token) => _send('POST', '/auth/logout', bearer: token);
+
   Future<EventPage> listEvents({required int limit, required int offset}) async =>
       EventPage.fromJson(await _send('GET', '/events?limit=$limit&offset=$offset') as Json);
 
@@ -136,10 +158,23 @@ class BookingApi {
   Future<Order> cancelOrder(int id, String apiKey) async =>
       Order.fromJson(await _send('POST', '/orders/$id/cancel', apiKey: apiKey) as Json);
 
-  Future<Object?> _send(String method, String path, {Object? body, String? apiKey}) async {
+  /// [apiKey]: a tester's API key. Empty or null means the signed-in session,
+  /// if there is one. [bearer]: this session token instead of the current one.
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Object? body,
+    String? apiKey,
+    String? bearer,
+  }) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Accept'] = 'application/json';
-    if (apiKey != null) request.headers['X-API-Key'] = apiKey;
+    final session = bearer ?? sessionToken;
+    if (apiKey != null && apiKey.isNotEmpty) {
+      request.headers['X-API-Key'] = apiKey;
+    } else if (session != null) {
+      request.headers['Authorization'] = 'Bearer $session';
+    }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
@@ -156,6 +191,11 @@ class BookingApi {
       throw const ApiException(0, 'Network unreachable');
     }
 
+    if (response.statusCode == 401 &&
+        bearer == null &&
+        request.headers.containsKey('Authorization')) {
+      onSessionEnded?.call();
+    }
     if (response.statusCode == 204) return null;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(utf8.decode(response.bodyBytes));

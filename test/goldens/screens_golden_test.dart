@@ -115,6 +115,17 @@ void main() {
     await shot('sign_in');
   });
 
+  testWidgets('create an account, with a password rule broken', (tester) async {
+    phone(tester);
+    await pumpApp(tester, backend: FakeBackend.showcase(), home: const SignUpScreen());
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Ada Lovelace');
+    await tester.enterText(find.byKey(const ValueKey('email-field')), 'ada@example.test');
+    await tester.enterText(find.byKey(const ValueKey('new-password-field')), 'short');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    await shot('create_account');
+  });
+
   testWidgets('cancelling an order: the confirm dialog', (tester) async {
     phone(tester);
     final backend = FakeBackend.showcase();

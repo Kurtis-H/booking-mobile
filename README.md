@@ -16,10 +16,11 @@ More screens, all golden images too:
 |---|---|---|---|
 | **Hold**<br>![Seats held for you, with the countdown](test/goldens/images/seat_map_held.png) | **Add-ons and promo**<br>![Parking and a drink added, with a promo code](test/goldens/images/event_add_ons.png) | **Shop**<br>![Merch in the basket](test/goldens/images/shop.png) | **Shop switched off**<br>![The shop closed by its feature flag](test/goldens/images/shop_closed.png) |
 | **Sold out**<br>![An event with no seats left](test/goldens/images/sold_out.png) | **My orders**<br>![A buyer's orders](test/goldens/images/my_orders.png) | **Cancel**<br>![The confirm dialog before cancelling](test/goldens/images/cancel_dialog.png) | **Cancelled**<br>![A cancelled and refunded order](test/goldens/images/order_cancelled.png) |
-| **Sign in**<br>![The sign-in screen](test/goldens/images/sign_in.png) | **Plain venue**<br>![A venue with no sections](test/goldens/images/seat_map_plain.png) |  |  |
+| **Sign in**<br>![Sign in with an email and password](test/goldens/images/sign_in.png) | **Create an account**<br>![Creating an account, with the password rule broken](test/goldens/images/create_account.png) | **Plain venue**<br>![A venue with no sections](test/goldens/images/seat_map_plain.png) |  |
 
 ## What it does
 
+* **Sign in with an email and password**, or create an account (name, email, a password of at least 12 characters, with the rule shown before you type). A wrong email and a wrong password get the same message, and too many attempts say when to try again. The session is kept in memory only, so it goes when the app closes, and signing out ends it on the server too. If the session ends elsewhere (it expires, or the password is changed), the app signs you out and the sign-in screen says why. Testers can still use an API key, behind "Use an API key instead (for testers)". Email fields offer the password manager (autofill hints).
 * Browse upcoming events a page at a time, with seats left and sold-out events marked.
 * Pick up to 10 seats on a seat map, see the total, and buy them (signing in first if needed).
 * Hold your seats for 10 minutes while you decide, with a countdown and a Release button. A hold is picked up again when you reopen the event. Seats someone else holds show a clock and can't be picked, and when a hold runs out the app says so.
@@ -36,13 +37,13 @@ More screens, all golden images too:
 | Layer | Tool | What it checks |
 |---|---|---|
 | Unit | `flutter_test` | Seat selection rules, money and date formatting, error messages, the API client (status codes, `Retry-After`, bad bodies, network failures) |
-| Widget | `flutter_test` + an in-memory fake API | Every screen through the whole app: paging, buying, losing a seat to another buyer, rate limits, sign-in errors, offline and retry |
+| Widget | `flutter_test` + an in-memory fake API | Every screen through the whole app: paging, buying, losing a seat to another buyer, rate limits, offline and retry. Sign-in: both fields required, the same message for a wrong password and an unknown email, the lock message, email case and spaces, sign-out ending the session on the server, creating an account (rule broken, then made), a taken email, a session ended elsewhere, API keys |
 | Golden | `matchesGoldenFile`, with the real fonts | Every key screen on a phone-sized view, and the seat map plain and in sections, pixel for pixel. Fixed data (`FakeBackend.showcase`) keeps them stable |
 | Accessibility | `meetsGuideline`, semantics matchers | Screen-reader labels and states, 48dp tap targets, WCAG text contrast |
 | Integration | `integration_test` on an Android emulator | The real app against the **real** API and Postgres, including a seat sold to someone else mid-purchase |
-| End to end | Maestro on the same emulator | Black-box flows a tester would write: buy seats, sign-in errors, the 10-seat limit |
-| Release build | `flutter_test` on the Android config, plus CI checks on the release APK | Release builds allow no plain HTTP and keep no backups. CI checks that a release build without a key fails, and that the release APK isn't debug-signed and doesn't contain the demo key |
-| Consumer contract | Pact (V4 file format) | What this app needs from the API: 24 interactions checked against the app's own client. The API's CI replays them against the real API |
+| End to end | Maestro on the same emulator | Black-box flows a tester would write: buy seats (signing in with the demo account), sign-in errors (empty fields, a wrong password, an unknown API key), the 10-seat limit |
+| Release build | `flutter_test` on the Android config, plus CI checks on the release APK | Release builds allow no plain HTTP and keep no backups. CI checks that a release build without a key fails, and that the release APK isn't debug-signed and doesn't contain the demo key, email or password |
+| Consumer contract | Pact (V4 file format) | What this app needs from the API: 31 interactions checked against the app's own client, including sign-in, sign-up, sign-out and an ended session. The API's CI replays them against the real API |
 
 Unit and widget tests need at least 80% line coverage (`tool/check_coverage.dart`).
 
@@ -62,7 +63,7 @@ flutter test integration_test --dart-define=API_URL=http://10.0.2.2:8000
 maestro test .maestro              # with the app installed on the emulator
 ```
 
-Sign in with a key from the seed data (`key-user-1` to `key-user-200`), or tap "Use the demo account" (debug and profile builds only). These keys are public test data.
+Sign in as `user1@example.test` to `user200@example.test` with the password `booking-demo-password`, or tap "Use the demo account" (debug and profile builds only). Testers can open "Use an API key instead" and use `key-user-1` to `key-user-200`. All of these are public test data.
 
 ### Release builds
 
@@ -96,7 +97,7 @@ I wrote this without a local Flutter SDK, so GitHub Actions did the compiling: a
 
 ## Golden tests
 
-`test/goldens/` compares 8 screens and 2 seat-map states with approved images, rendered with Inter and Material Icons. Flutter tests draw text as blocks by default, which would hide any change to type, so `flutter_test_config.dart` loads the real fonts for that folder. Flutter is pinned (3.50.1) in CI, because goldens are only comparable on one version.
+`test/goldens/` compares 14 screens and states, and 2 seat-map states, with approved images, rendered with Inter and Material Icons. Flutter tests draw text as blocks by default, which would hide any change to type, so `flutter_test_config.dart` loads the real fonts for that folder. Flutter is pinned (3.50.1) in CI, because goldens are only comparable on one version.
 
 To change the look on purpose, run the CI workflow by hand with "Make new golden screenshots" ticked. It also regenerates the consumer contract, uploads both as an artifact and prints them to the log. Review the images and commit them.
 
