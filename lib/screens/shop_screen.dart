@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api/booking_api.dart';
@@ -7,6 +9,7 @@ import '../logic/errors.dart';
 import '../logic/format.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/checkout_bar.dart';
 import '../widgets/product_list.dart';
 import '../widgets/promo_field.dart';
 import '../widgets/status.dart';
@@ -72,7 +75,7 @@ class _ShopScreenState extends State<ShopScreen> {
     try {
       final order = await session.api.createOrder(
         const [],
-        session.apiKey!,
+        session.apiKey,
         products: Map.of(_basket.quantities),
         promoCode: session.flags.promoCodes ? _basket.promoCode : null,
       );
@@ -155,12 +158,16 @@ class _ShopScreenState extends State<ShopScreen> {
                       ProductList(
                         products: snap.data!,
                         basket: _basket,
-                        onChanged: () => _basket.reprice(const [], session.apiKey),
+                        onChanged: () {
+                          if (session.isSignedIn) {
+                            unawaited(_basket.reprice(const [], session.apiKey));
+                          }
+                        },
                       ),
                       if (session.isSignedIn && session.flags.promoCodes)
                         PromoField(
                           basket: _basket,
-                          onApply: (code) => _basket.applyPromo(code, const [], session.apiKey!),
+                          onApply: (code) => _basket.applyPromo(code, const [], session.apiKey),
                         ),
                     ],
                   ),
@@ -170,53 +177,19 @@ class _ShopScreenState extends State<ShopScreen> {
           );
         },
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Palette.card,
-          border: Border(top: BorderSide(color: Palette.line)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_notice != null)
-                  Semantics(
-                    liveRegion: true,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _notice!,
-                        key: const ValueKey('shop-notice'),
-                        style: TextStyle(color: Theme.of(context).colorScheme.error),
-                      ),
-                    ),
-                  ),
-                Text(
-                  'Total: ${formatCents(_total)}',
-                  key: const ValueKey('shop-total'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  key: const ValueKey('shop-buy'),
-                  onPressed: units == 0 || _buying ? null : _buy,
-                  child: Text(
-                    _buying
-                        ? 'Placing order…'
-                        : units == 0
-                            ? 'Choose something to buy'
-                            : session.isSignedIn
-                                ? 'Buy ${pluralize(units, 'item')}'
-                                : 'Sign in to buy ${pluralize(units, 'item')}',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      bottomNavigationBar: CheckoutBar(
+        keyPrefix: 'shop',
+        notice: _notice,
+        totalCents: _total,
+        buyKey: const ValueKey('shop-buy'),
+        onBuy: units == 0 || _buying ? null : _buy,
+        buyLabel: _buying
+            ? 'Placing order…'
+            : units == 0
+                ? 'Choose something to buy'
+                : session.isSignedIn
+                    ? 'Buy ${pluralize(units, 'item')}'
+                    : 'Sign in to buy ${pluralize(units, 'item')}',
       ),
     );
   }

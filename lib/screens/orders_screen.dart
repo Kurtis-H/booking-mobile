@@ -21,7 +21,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final session = SessionScope.of(context);
-    _future ??= session.api.listOrders(session.apiKey ?? '');
+    _future ??= session.api.listOrders(session.apiKey);
   }
 
   @override

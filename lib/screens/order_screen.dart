@@ -54,7 +54,7 @@ class _OrderScreenState extends State<OrderScreen> {
       _cancelError = null;
     });
     try {
-      final cancelled = await session.api.cancelOrder(order.id, session.apiKey ?? '');
+      final cancelled = await session.api.cancelOrder(order.id, session.apiKey);
       if (!mounted) return;
       // The cancelled banner replaces the button and announces itself.
       setState(() => _future = Future.value(cancelled));
@@ -69,7 +69,7 @@ class _OrderScreenState extends State<OrderScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final session = SessionScope.of(context);
-    _future ??= session.api.getOrder(widget.orderId, session.apiKey ?? '');
+    _future ??= session.api.getOrder(widget.orderId, session.apiKey);
   }
 
   @override

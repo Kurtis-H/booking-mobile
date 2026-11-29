@@ -11,7 +11,9 @@ import '../logic/format.dart';
 import '../logic/selection.dart';
 import '../session.dart';
 import '../theme.dart';
-import '../widgets/date_badge.dart';
+import '../widgets/checkout_bar.dart';
+import '../widgets/event_hero.dart';
+import '../widgets/hold_banner.dart';
 import '../widgets/product_list.dart';
 import '../widgets/promo_field.dart';
 import '../widgets/seat_map.dart';
@@ -70,7 +72,10 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   /// After seats or add-ons change: re-price if a promo code is applied.
-  void _repriceBasket() => unawaited(_basket.reprice(_selected, SessionScope.of(context).apiKey));
+  void _repriceBasket() {
+    final session = SessionScope.of(context);
+    if (session.isSignedIn) unawaited(_basket.reprice(_selected, session.apiKey));
+  }
 
   @override
   void initState() {
@@ -80,7 +85,9 @@ class _EventScreenState extends State<EventScreen> {
 
   Future<void> _reload() async {
     // Read before any await: the screen may be gone by the time they finish.
-    final key = SessionScope.of(context).apiKey;
+    final session = SessionScope.of(context);
+    final signedIn = session.isSignedIn;
+    final key = session.apiKey;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -90,7 +97,7 @@ class _EventScreenState extends State<EventScreen> {
       final seats = await _api.listSeats(widget.eventId, limit: seatsPerPage, offset: 0);
       final sold = await _all('sold');
       final held = await _all('held');
-      final hold = key == null ? null : await _api.getHold(widget.eventId, key);
+      final hold = signedIn ? await _api.getHold(widget.eventId, key) : null;
       // Add-ons are extra: if they can't load, the seats still can be bought.
       final products = await _api.eventProducts(widget.eventId).catchError((_) => <Product>[]);
       if (!mounted) return;
@@ -180,8 +187,9 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   Future<void> _placeHold() async {
-    final key = SessionScope.of(context).apiKey;
-    if (key == null) return;
+    final session = SessionScope.of(context);
+    if (!session.isSignedIn) return;
+    final key = session.apiKey;
     setState(() {
       _holding = true;
       _notice = null;
@@ -203,8 +211,9 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   Future<void> _release() async {
-    final key = SessionScope.of(context).apiKey;
-    if (key == null) return;
+    final session = SessionScope.of(context);
+    if (!session.isSignedIn) return;
+    final key = session.apiKey;
     try {
       await _api.releaseHold(widget.eventId, key);
       if (!mounted) return;
@@ -265,7 +274,7 @@ class _EventScreenState extends State<EventScreen> {
     try {
       final order = await _api.createOrder(
         _selected,
-        session.apiKey!,
+        session.apiKey,
         // Only what's on goes in the order: a feature switched off while the
         // buyer was choosing takes what they'd picked out with it.
         products: session.flags.shop ? Map.of(_basket.quantities) : const {},
@@ -321,7 +330,7 @@ class _EventScreenState extends State<EventScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            _Hero(event: event!, seats: _pickable),
+            EventHero(event: event!, seats: _pickable),
             const SizedBox(height: 16),
             Card(
               // Keep the heading, the hint and each seat as their own
@@ -382,7 +391,7 @@ class _EventScreenState extends State<EventScreen> {
                       if (session.isSignedIn && session.flags.promoCodes)
                         PromoField(
                           basket: _basket,
-                          onApply: (code) => _basket.applyPromo(code, _selected, session.apiKey!),
+                          onApply: (code) => _basket.applyPromo(code, _selected, session.apiKey),
                         ),
                     ],
                   ),
@@ -394,185 +403,61 @@ class _EventScreenState extends State<EventScreen> {
       }(),
       bottomNavigationBar: event == null
           ? null
-          : DecoratedBox(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.line)),
-              ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_notice != null)
-                        Semantics(
-                          liveRegion: true,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              _notice!,
-                              key: const ValueKey('order-notice'),
-                              style: TextStyle(color: Theme.of(context).colorScheme.error),
-                            ),
-                          ),
-                        ),
-                      Text(
-                        'Total: ${formatCents(_total)}',
-                        key: const ValueKey('order-total'),
-                        style: Theme.of(context).textTheme.titleMedium,
+          : CheckoutBar(
+              keyPrefix: 'order',
+              notice: _notice,
+              totalCents: _total,
+              breakdown: units > 0 || quote != null
+                  ? [
+                      if (_selected.isNotEmpty) pluralize(_selected.length, 'seat'),
+                      if (units > 0) pluralize(units, 'add-on'),
+                      if (quote case final quote? when quote.discountCents > 0)
+                        '${_basket.promoCode} −${formatCents(quote.discountCents)}',
+                    ].join(' · ')
+                  : null,
+              onBuy: _selected.isEmpty || _buying ? null : _buy,
+              buyLabel: _buying
+                  ? 'Placing order…'
+                  : _selected.isEmpty
+                      ? 'Select seats to buy'
+                      : session.isSignedIn
+                          ? 'Buy ${pluralize(_selected.length, 'seat')}'
+                          : 'Sign in to buy ${pluralize(_selected.length, 'seat')}',
+              below: [
+                if (session.isSignedIn && _selected.isNotEmpty && !_holdMatchesSelection)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(
+                      key: const ValueKey('hold-button'),
+                      onPressed: _holding ? null : _placeHold,
+                      child: Text(
+                        _holding
+                            ? 'Holding…'
+                            : _hold == null
+                                ? 'Hold for 10 minutes'
+                                : 'Update hold',
                       ),
-                      if (units > 0 || quote != null)
-                        Text(
-                          [
-                            if (_selected.isNotEmpty) pluralize(_selected.length, 'seat'),
-                            if (units > 0) pluralize(units, 'add-on'),
-                            if (quote case final quote? when quote.discountCents > 0)
-                              '${_basket.promoCode} −${formatCents(quote.discountCents)}',
-                          ].join(' · '),
-                          key: const ValueKey('order-breakdown'),
-                          style: const TextStyle(color: Palette.muted, fontSize: 13),
-                        ),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: _selected.isEmpty || _buying ? null : _buy,
-                        child: Text(
-                          _buying
-                              ? 'Placing order…'
-                              : _selected.isEmpty
-                                  ? 'Select seats to buy'
-                                  : session.isSignedIn
-                                      ? 'Buy ${pluralize(_selected.length, 'seat')}'
-                                      : 'Sign in to buy ${pluralize(_selected.length, 'seat')}',
-                        ),
-                      ),
-                      if (session.isSignedIn && _selected.isNotEmpty && !_holdMatchesSelection)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: OutlinedButton(
-                            key: const ValueKey('hold-button'),
-                            onPressed: _holding ? null : _placeHold,
-                            child: Text(
-                              _holding
-                                  ? 'Holding…'
-                                  : _hold == null
-                                      ? 'Hold for 10 minutes'
-                                      : 'Update hold',
-                            ),
-                          ),
-                        ),
-                      if (_hold case final hold?)
-                        _HoldBanner(
-                          left: hold.expiresAt.difference(_now),
-                          onRelease: _release,
-                        ),
-                      if (_holdNews case final news?)
-                        Semantics(
-                          liveRegion: true,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              news,
-                              key: const ValueKey('hold-news'),
-                              style: const TextStyle(color: Palette.muted, fontSize: 13),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-}
-
-/// The event in its own color: date, name, venue and what's left.
-class _Hero extends StatelessWidget {
-  const _Hero({required this.event, required this.seats});
-  final EventSummary event;
-  final List<Seat> seats;
-
-  @override
-  Widget build(BuildContext context) {
-    const onHue = TextStyle(color: Colors.white);
-    final cheapest =
-        seats.isEmpty ? null : seats.map((s) => s.priceCents).reduce((a, b) => a < b ? a : b);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.hueFor(event.id),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DateBadge(when: event.startsAt),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.name,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white),
-                ),
-                const SizedBox(height: 4),
-                Text('${event.venue} · ${formatDateTime(event.startsAt)}', style: onHue),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 14,
-                  children: [
-                    Text(
-                      '${pluralize(event.availableSeats, 'seat')} available',
-                      style: onHue.copyWith(fontWeight: FontWeight.w600),
                     ),
-                    if (cheapest != null)
-                      Text(
-                        'From ${formatCents(cheapest)}',
-                        style: onHue.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                if (_hold case final hold?)
+                  HoldBanner(
+                    left: hold.expiresAt.difference(_now),
+                    onRelease: _release,
+                  ),
+                if (_holdNews case final news?)
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        news,
+                        key: const ValueKey('hold-news'),
+                        style: const TextStyle(color: Palette.muted, fontSize: 13),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
-}
-
-/// "Held for you · 9:41", with a way to let the seats go. The ticking time
-/// isn't a live region, so TalkBack doesn't read it out every second.
-class _HoldBanner extends StatelessWidget {
-  const _HoldBanner({required this.left, required this.onRelease});
-  final Duration left;
-  final VoidCallback onRelease;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey('hold-banner'),
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
-        decoration: BoxDecoration(
-          color: Palette.accentSoft,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.schedule, size: 18, color: Palette.accent),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Held for you · ${formatCountdown(left)}',
-                key: const ValueKey('hold-time-left'),
-                style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w600),
-              ),
-            ),
-            TextButton(onPressed: onRelease, child: const Text('Release')),
-          ],
-        ),
-      );
 }
