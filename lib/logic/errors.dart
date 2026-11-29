@@ -40,6 +40,11 @@ String conflictMessage(ApiException error) {
   if (limit != null) {
     return "You can have at most ${limit.group(1)} seats for one event, counting seats you've already bought and seats you're holding.";
   }
+  // Shop conflicts (stock, add-ons, promo codes): the API's own words are
+  // written for buyers, such as "Only 2 of Parking left".
+  if (RegExp(r'left$|sold out$|promo code|Add-ons need|at most \d+ of ').hasMatch(error.message)) {
+    return error.message;
+  }
   return 'Someone just took one of those seats. The seat map has been refreshed, so please pick again.';
 }
 

@@ -1,0 +1,182 @@
+import 'package:booking_mobile/api/booking_api.dart';
+import 'package:booking_mobile/logic/errors.dart';
+import 'package:booking_mobile/screens/shop_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/fake_backend.dart';
+import 'support/harness.dart';
+
+const buyer = 'key-user-1';
+Finder byKey(String key) => find.byKey(ValueKey(key));
+
+Future<void> tapKey(WidgetTester tester, String key) async {
+  await tester.ensureVisible(byKey(key));
+  await tester.tap(byKey(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> applyCode(WidgetTester tester, String code) async {
+  await tapKey(tester, 'promo-open');
+  await tester.enterText(byKey('promo-input'), code);
+  await tapKey(tester, 'promo-apply');
+}
+
+void main() {
+  group('add-ons on an event', () {
+    testWidgets('are added to the seats and bought with them', (tester) async {
+      final app = await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      // Event 1's add-ons are Parking (id 1, $15) and Drink voucher (id 2, $8).
+      await tapKey(tester, 'more-1');
+      await tapKey(tester, 'more-2');
+      await tapKey(tester, 'more-2');
+      expect(find.text(r'Total: $56.00'), findsOneWidget); // 25 + 15 + 2 x 8
+      expect(find.text('1 seat · 3 add-ons'), findsOneWidget);
+
+      await tester.tap(find.text('Buy 1 seat'));
+      await tester.pumpAndSettle();
+      final order = app.backend.orders.single;
+      expect((order['products']! as List).length, 2);
+      expect(find.text('Parking × 1'), findsOneWidget);
+      expect(find.text('Drink voucher × 2'), findsOneWidget);
+      expect(find.text('1 seat, 3 items'), findsOneWidget);
+    });
+
+    testWidgets('stop at the per-order limit', (tester) async {
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tapKey(tester, 'more-1');
+      await tapKey(tester, 'more-1');
+      // Parking: at most 2 per order.
+      final more = tester.widget<IconButton>(byKey('more-1'));
+      expect(more.onPressed, isNull);
+      expect(find.text('2'), findsWidgets);
+    });
+
+    testWidgets('need a seat, and the API says so', (tester) async {
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tapKey(tester, 'more-1');
+      // No seat picked: the Buy button is off, so the rule is only the API's to enforce.
+      expect(find.text('Select seats to buy'), findsOneWidget);
+    });
+  });
+
+  group('promo codes', () {
+    testWidgets('are priced by the API before you pay', (tester) async {
+      final app = await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-2')));
+      await tester.pump();
+      await applyCode(tester, 'welcome10');
+      expect(find.text(r'WELCOME10 · −$5.00'), findsOneWidget);
+      expect(find.text(r'Total: $45.00'), findsOneWidget);
+      expect(app.backend.requests, contains('POST /quote'));
+
+      // Changing the seats re-prices the code.
+      await tester.tap(find.byKey(const ValueKey('seat-R1-3')));
+      await tester.pumpAndSettle();
+      expect(find.text(r'WELCOME10 · −$7.50'), findsOneWidget);
+      expect(find.text(r'Total: $67.50'), findsOneWidget);
+
+      await tester.tap(find.text('Buy 3 seats'));
+      await tester.pumpAndSettle();
+      expect(app.backend.orders.single['promo_code'], 'WELCOME10');
+      expect(byKey('order-discount'), findsOneWidget);
+      expect(find.text('Discount (WELCOME10)'), findsOneWidget);
+    });
+
+    testWidgets("say why when they can't be used, and aren't kept", (tester) async {
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await applyCode(tester, 'expired');
+      expect(find.text('That promo code has expired'), findsOneWidget);
+      expect(byKey('promo-applied'), findsNothing);
+      expect(find.text(r'Total: $25.00'), findsOneWidget);
+    });
+
+    testWidgets('can be removed', (tester) async {
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await applyCode(tester, 'WELCOME10');
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(byKey('promo-applied'), findsNothing);
+      expect(find.text(r'Total: $25.00'), findsOneWidget);
+    });
+
+    testWidgets('are only offered once you are signed in', (tester) async {
+      await pumpApp(tester, home: eventHome(1));
+      expect(byKey('promo-open'), findsNothing);
+    });
+  });
+
+  group('the shop', () {
+    testWidgets('is reached from the events list', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Shop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tour T-shirt'), findsOneWidget);
+    });
+
+    testWidgets('sells merch with no ticket, with a promo code', (tester) async {
+      final app = await pumpApp(tester, signedInAs: buyer, home: const ShopScreen());
+      expect(find.text(r'$25.00 · Only 3 left'), findsOneWidget);
+      expect(find.text(r'$12.00 · Sold out'), findsOneWidget);
+      expect(tester.widget<IconButton>(byKey('more-1002')).onPressed, isNull);
+
+      await tapKey(tester, 'more-1001');
+      await tapKey(tester, 'more-1003');
+      expect(find.text(r'Total: $43.00'), findsOneWidget);
+      await applyCode(tester, 'shop5');
+      expect(find.text(r'Total: $38.00'), findsOneWidget);
+
+      await tapKey(tester, 'shop-buy');
+      expect(find.text('2 items'), findsOneWidget);
+      expect(app.backend.stock[1001], 2);
+    });
+
+    testWidgets('stops at what is left', (tester) async {
+      await pumpApp(tester, signedInAs: buyer, home: const ShopScreen());
+      for (var i = 0; i < 3; i++) {
+        await tapKey(tester, 'more-1001');
+      }
+      expect(tester.widget<IconButton>(byKey('more-1001')).onPressed, isNull);
+      expect(find.text('Buy 3 items'), findsOneWidget);
+    });
+
+    testWidgets("shows the API's words when stock ran out meanwhile", (tester) async {
+      final backend = FakeBackend();
+      await pumpApp(tester, backend: backend, signedInAs: buyer, home: const ShopScreen());
+      await tapKey(tester, 'more-1001');
+      await tapKey(tester, 'more-1001');
+      backend.stock[1001] = 1; // someone else bought two
+      await tapKey(tester, 'shop-buy');
+      expect(find.text('Only 1 of Tour T-shirt left'), findsOneWidget);
+      // The list is reloaded, so the shop shows what's left now.
+      expect(find.text(r'$25.00 · Only 1 left'), findsOneWidget);
+    });
+
+    testWidgets('asks you to sign in first', (tester) async {
+      await pumpApp(tester, home: const ShopScreen());
+      await tapKey(tester, 'more-1003');
+      expect(find.text('Sign in to buy 1 item'), findsOneWidget);
+      expect(byKey('promo-open'), findsNothing);
+    });
+  });
+
+  test("shop conflicts are shown in the API's words", () {
+    for (final message in [
+      'Only 2 of Parking left',
+      'Poster is sold out',
+      'That promo code has expired',
+      "Add-ons need a seat at their event, in this order or one you've already bought",
+    ]) {
+      expect(orderErrorMessage(ApiException(409, message)), message);
+    }
+    expect(orderErrorMessage(const ApiException(409, 'One or more seats are already taken')),
+        startsWith('Someone just took'));
+  });
+}

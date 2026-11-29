@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/booking_api.dart';
 import '../api/models.dart';
+import '../logic/basket.dart';
 import '../logic/clock.dart';
 import '../logic/errors.dart';
 import '../logic/format.dart';
@@ -11,6 +12,8 @@ import '../logic/selection.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/date_badge.dart';
+import '../widgets/product_list.dart';
+import '../widgets/promo_field.dart';
 import '../widgets/seat_map.dart';
 import '../widgets/status.dart';
 import 'order_screen.dart';
@@ -55,7 +58,20 @@ class _EventScreenState extends State<EventScreen> {
   List<int> _selected = [];
   String? _notice;
 
+  /// The event's add-ons, and what's in the basket besides seats.
+  List<Product> _products = const [];
+  Basket? _basketOrNull;
+  Basket get _basket => _basketOrNull ??= Basket(_api)..addListener(_basketChanged);
+
   BookingApi get _api => SessionScope.of(context).api;
+
+  void _basketChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// After seats or add-ons change: re-price if a promo code is applied.
+  void _repriceBasket() =>
+      unawaited(_basket.reprice(_selected, SessionScope.of(context).apiKey));
 
   @override
   void initState() {
@@ -76,7 +92,10 @@ class _EventScreenState extends State<EventScreen> {
       final sold = await _all('sold');
       final held = await _all('held');
       final hold = key == null ? null : await _api.getHold(widget.eventId, key);
+      // Add-ons are extra: if they can't load, the seats still can be bought.
+      final products = await _api.eventProducts(widget.eventId).catchError((_) => <Product>[]);
       if (!mounted) return;
+      _products = products;
       _setHold(hold);
       setState(() {
         _held
@@ -204,6 +223,7 @@ class _EventScreenState extends State<EventScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _basketOrNull?.dispose();
     super.dispose();
   }
 
@@ -229,6 +249,7 @@ class _EventScreenState extends State<EventScreen> {
       _selected = result.selected;
       _notice = result.error;
     });
+    _repriceBasket();
   }
 
   Future<void> _buy() async {
@@ -243,7 +264,12 @@ class _EventScreenState extends State<EventScreen> {
       _notice = null;
     });
     try {
-      final order = await _api.createOrder(_selected, session.apiKey!);
+      final order = await _api.createOrder(
+        _selected,
+        session.apiKey!,
+        products: Map.of(_basket.quantities),
+        promoCode: _basket.promoCode,
+      );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: order.id, justBought: true)),
@@ -260,6 +286,15 @@ class _EventScreenState extends State<EventScreen> {
     } finally {
       if (mounted) setState(() => _buying = false);
     }
+  }
+
+  /// Seats and add-ons, less the discount the API quoted for this basket.
+  int get _total {
+    final subtotal = totalCents(_pickable, _selected) + _basket.productsCents(_products);
+    final quote = _basket.quote;
+    // The quote is for the current basket unless a newer one is on its way.
+    if (quote == null || _basket.pricing) return subtotal;
+    return subtotal - quote.discountCents;
   }
 
   @override
@@ -313,6 +348,40 @@ class _EventScreenState extends State<EventScreen> {
                   child: Text(_loadingMore ? 'Loading…' : 'Show more seats'),
                 ),
               ),
+            if (_products.isNotEmpty || session.isSignedIn) ...[
+              const SizedBox(height: 16),
+              Card(
+                key: const ValueKey('extras'),
+                semanticContainer: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_products.isNotEmpty) ...[
+                        Text('Add to your seats',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        const Text(
+                          'Parking and drinks need a seat at this event.',
+                          style: TextStyle(color: Palette.muted),
+                        ),
+                        ProductList(
+                          products: _products,
+                          basket: _basket,
+                          onChanged: _repriceBasket,
+                        ),
+                      ],
+                      if (session.isSignedIn)
+                        PromoField(
+                          basket: _basket,
+                          onApply: (code) =>
+                              _basket.applyPromo(code, _selected, session.apiKey!),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       }(),
@@ -343,10 +412,21 @@ class _EventScreenState extends State<EventScreen> {
                           ),
                         ),
                       Text(
-                        'Total: ${formatCents(totalCents(_pickable, _selected))}',
+                        'Total: ${formatCents(_total)}',
                         key: const ValueKey('order-total'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      if (_basket.units > 0 || _basket.quote != null)
+                        Text(
+                          [
+                            if (_selected.isNotEmpty) pluralize(_selected.length, 'seat'),
+                            if (_basket.units > 0) pluralize(_basket.units, 'add-on'),
+                            if (_basket.quote case final quote? when quote.discountCents > 0)
+                              '${_basket.promoCode} −${formatCents(quote.discountCents)}',
+                          ].join(' · '),
+                          key: const ValueKey('order-breakdown'),
+                          style: const TextStyle(color: Palette.muted, fontSize: 13),
+                        ),
                       const SizedBox(height: 8),
                       FilledButton(
                         onPressed: _selected.isEmpty || _buying ? null : _buy,

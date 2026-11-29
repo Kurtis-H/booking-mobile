@@ -488,4 +488,162 @@ void main() {
     expect(cancelled.isCancelled, isTrue);
     expect(cancelled.refundCents, 3500);
   });
+
+  // ----------------------------------------------------------------- the shop
+
+  final product = {
+    'id': 7,
+    'event_id': 1,
+    'name': 'Parking',
+    'description': 'One car, in the venue lot',
+    'category': 'parking',
+    'price_cents': 1500,
+    'max_per_order': 2,
+  };
+  // stock_left is left out: a number, or null for no limit, and a type rule
+  // can't say "integer or null". The app handles both (tested in shop_test).
+  Map<String, Map<String, Object>> productRules(String at) => {
+        '$at.id': integer,
+        '$at.name': anyType,
+        '$at.description': anyType,
+        '$at.category': anyType,
+        '$at.price_cents': integer,
+        '$at.max_per_order': integer,
+      };
+
+  test("an event's add-ons", () async {
+    final products = await recorded(
+      Interaction(
+        description: "a request for an event's add-ons",
+        state: 'the shop has products',
+        method: 'GET',
+        path: '/events/1/products',
+        pathExpression: r'/events/${eventId}/products',
+        headers: acceptJson,
+        status: 200,
+        responseBody: [product],
+        responseRules: {r'$': eachLike(), ...productRules(r'$[*]'), r'$[*].event_id': integer},
+      ),
+      (api) => api.eventProducts(1),
+    );
+    expect(products.single.name, 'Parking');
+  });
+
+  test('the merch', () async {
+    final merch = await recorded(
+      Interaction(
+        description: 'a request for the merch',
+        state: 'the shop has products',
+        method: 'GET',
+        path: '/products',
+        headers: acceptJson,
+        status: 200,
+        responseBody: [
+          {...product, 'id': 9, 'event_id': null, 'name': 'Poster', 'category': 'merch'},
+        ],
+        responseRules: {r'$': eachLike(), ...productRules(r'$[*]')},
+      ),
+      (api) => api.merch(),
+    );
+    expect(merch.single.eventId, isNull);
+  });
+
+  test('a quote with a promo code, before buying', () async {
+    final quote = await recorded(
+      Interaction(
+        description: 'a quote for merch with a promo code',
+        state: 'the shop has products',
+        method: 'POST',
+        path: '/quote',
+        headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+        body: {
+          'products': [
+            {'product_id': 9, 'quantity': 1},
+          ],
+          'promo_code': 'WELCOME10',
+        },
+        bodyExpressions: {r'$.products[0].product_id': r'${merchId}'},
+        status: 200,
+        responseBody: {'subtotal_cents': 1200, 'discount_cents': 120, 'total_cents': 1080},
+        responseRules: {
+          r'$.subtotal_cents': integer,
+          r'$.discount_cents': integer,
+          r'$.total_cents': integer,
+        },
+      ),
+      (api) => api.quote(const [], buyer, products: {9: 1}, promoCode: 'WELCOME10'),
+    );
+    expect(quote.discountCents, 120);
+  });
+
+  test("a 409 with a reason for a promo code that can't be used", () async {
+    await expectLater(
+      recorded(
+        Interaction(
+          description: 'a quote with an expired promo code',
+          state: 'the shop has products',
+          method: 'POST',
+          path: '/quote',
+          headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+          body: {
+            'products': [
+              {'product_id': 9, 'quantity': 1},
+            ],
+            'promo_code': 'EXPIRED',
+          },
+          bodyExpressions: {r'$.products[0].product_id': r'${merchId}'},
+          status: 409,
+          responseBody: errorBody,
+          responseRules: errorRules,
+        ),
+        (api) => api.quote(const [], buyer, products: {9: 1}, promoCode: 'EXPIRED'),
+      ),
+      throwsA(apiError(409)),
+    );
+  });
+
+  test('buying a seat with an add-on and a promo code', () async {
+    final placed = await recorded(
+      Interaction(
+        description: 'an order for a seat, an add-on and a promo code',
+        state: 'the shop has products',
+        method: 'POST',
+        path: '/orders',
+        headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+        body: {
+          'seat_ids': [1],
+          'products': [
+            {'product_id': 7, 'quantity': 1},
+          ],
+          'promo_code': 'WELCOME10',
+        },
+        bodyExpressions: {
+          r'$.seat_ids[0]': r'${seatId}',
+          r'$.products[0].product_id': r'${productId}',
+        },
+        status: 201,
+        responseBody: {
+          ...order,
+          'total_cents': 4500,
+          'products': [
+            {'product_id': 7, 'name': 'Parking', 'quantity': 1, 'price_cents': 1500},
+          ],
+          'discount_cents': 500,
+          'promo_code': 'WELCOME10',
+        },
+        responseRules: {
+          ...orderRules(r'$'),
+          r'$.products': eachLike(),
+          r'$.products[*].product_id': integer,
+          r'$.products[*].name': anyType,
+          r'$.products[*].quantity': integer,
+          r'$.products[*].price_cents': integer,
+          r'$.discount_cents': integer,
+        },
+      ),
+      (api) => api.createOrder([1], buyer, products: {7: 1}, promoCode: 'WELCOME10'),
+    );
+    expect(placed.products.single.name, 'Parking');
+    expect(placed.promoCode, 'WELCOME10');
+  });
 }

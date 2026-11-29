@@ -2,6 +2,7 @@ import 'package:booking_mobile/app.dart';
 import 'package:booking_mobile/screens/event_screen.dart' show clockNow;
 import 'package:booking_mobile/screens/order_screen.dart';
 import 'package:booking_mobile/screens/orders_screen.dart';
+import 'package:booking_mobile/screens/shop_screen.dart';
 import 'package:booking_mobile/screens/sign_in_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,5 +138,37 @@ void main() {
     await pumpApp(tester,
         backend: backend, signedInAs: 'key-user-1', home: OrderScreen(orderId: order.id));
     await shot('order_cancelled');
+  });
+
+  testWidgets('add-ons and a promo code on an event', (tester) async {
+    phone(tester);
+    await pumpApp(tester,
+        backend: FakeBackend.showcase(), signedInAs: 'key-user-1', home: eventHome(1));
+    for (final seat in ['B-3', 'B-4']) {
+      await tester.tap(find.byKey(ValueKey('seat-$seat')));
+    }
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('more-1')));
+    await tester.tap(find.byKey(const ValueKey('more-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('promo-open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('promo-input')), 'welcome10');
+    await tester.tap(find.byKey(const ValueKey('promo-apply')));
+    await tester.pumpAndSettle();
+    // Close the keyboard focus, so the screenshot has no cursor blinking.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.ensureVisible(find.byKey(const ValueKey('promo-applied')));
+    await tester.pumpAndSettle();
+    await shot('event_add_ons');
+  });
+
+  testWidgets('shop', (tester) async {
+    phone(tester);
+    await pumpApp(tester,
+        backend: FakeBackend.showcase(), signedInAs: 'key-user-1', home: const ShopScreen());
+    await tester.tap(find.byKey(const ValueKey('more-1001')));
+    await tester.pumpAndSettle();
+    await shot('shop');
   });
 }
