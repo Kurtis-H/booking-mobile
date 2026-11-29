@@ -52,3 +52,17 @@ String holdErrorMessage(Object error) {
   }
   return "We couldn't hold those seats. Please try again.";
 }
+
+/// What went wrong cancelling an order. The API's 409s are written for buyers
+/// ("This order is already cancelled"), so they're shown as they are.
+String cancelErrorMessage(Object error) {
+  if (error is ApiException) {
+    if (error.isOffline) {
+      return "You're offline, so we can't tell whether the order was cancelled. Check again when you're back online.";
+    }
+    if (error.statusCode == 409) return error.message;
+    if (error.statusCode == 401) return 'Your session has ended. Please sign in again.';
+    if (error.statusCode == 404) return "We couldn't find that order.";
+  }
+  return 'Something went wrong cancelling the order. Please try again.';
+}

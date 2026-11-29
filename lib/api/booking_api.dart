@@ -85,6 +85,10 @@ class BookingApi {
   Future<Order> getOrder(int id, String apiKey) async =>
       Order.fromJson(await _send('GET', '/orders/$id', apiKey: apiKey) as Json);
 
+  /// Cancel your order for a full refund (until 24 hours before its first event).
+  Future<Order> cancelOrder(int id, String apiKey) async =>
+      Order.fromJson(await _send('POST', '/orders/$id/cancel', apiKey: apiKey) as Json);
+
   Future<Object?> _send(String method, String path, {Object? body, String? apiKey}) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Accept'] = 'application/json';

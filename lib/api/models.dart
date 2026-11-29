@@ -1,6 +1,8 @@
 /// Data shapes returned by the booking API. Money is always whole cents.
 library;
 
+import '../logic/format.dart';
+
 typedef Json = Map<String, dynamic>;
 
 class EventSummary {
@@ -110,25 +112,103 @@ class OrderItem {
   final int priceCents;
 }
 
+/// A product line in an order: parking, a drink voucher, a T-shirt.
+class OrderProduct {
+  const OrderProduct({
+    required this.productId,
+    required this.name,
+    required this.quantity,
+    required this.priceCents,
+  });
+
+  factory OrderProduct.fromJson(Json json) => OrderProduct(
+        productId: json['product_id'] as int,
+        name: json['name'] as String,
+        quantity: json['quantity'] as int,
+        priceCents: json['price_cents'] as int,
+      );
+
+  final int productId;
+  final String name;
+  final int quantity;
+
+  /// The unit price paid.
+  final int priceCents;
+
+  int get lineCents => priceCents * quantity;
+}
+
 class Order {
   const Order({
     required this.id,
     required this.totalCents,
     required this.createdAt,
     required this.items,
+    this.reference = '',
+    this.products = const [],
+    this.discountCents = 0,
+    this.promoCode,
+    this.status = 'paid',
+    this.cancelBy,
+    this.cancelledAt,
+    this.refundCents = 0,
   });
 
+  /// Fields newer than the app's first release are optional, so an older API
+  /// still works: no reference, no products, never cancelled.
   factory Order.fromJson(Json json) => Order(
         id: json['id'] as int,
+        reference: json['reference'] as String? ?? '',
         totalCents: json['total_cents'] as int,
         createdAt: DateTime.parse(json['created_at'] as String),
         items: (json['items'] as List<dynamic>).map((e) => OrderItem.fromJson(e as Json)).toList(),
+        products: (json['products'] as List<dynamic>? ?? const [])
+            .map((e) => OrderProduct.fromJson(e as Json))
+            .toList(),
+        discountCents: json['discount_cents'] as int? ?? 0,
+        promoCode: json['promo_code'] as String?,
+        status: json['status'] as String? ?? 'paid',
+        cancelBy: _date(json['cancel_by']),
+        cancelledAt: _date(json['cancelled_at']),
+        refundCents: json['refund_cents'] as int? ?? 0,
       );
 
+  static DateTime? _date(Object? value) => value is String ? DateTime.parse(value) : null;
+
   final int id;
+
+  /// What the buyer quotes to support, such as "BK-7Q4M-2X9C".
+  final String reference;
   final int totalCents;
   final DateTime createdAt;
+
+  /// The seats.
   final List<OrderItem> items;
+  final List<OrderProduct> products;
+  final int discountCents;
+  final String? promoCode;
+
+  /// "paid" or "cancelled".
+  final String status;
+
+  /// Cancel before this for a full refund; null when there's no deadline (merch only).
+  final DateTime? cancelBy;
+  final DateTime? cancelledAt;
+  final int refundCents;
+
+  bool get isCancelled => status == 'cancelled';
+
+  /// Whether the buyer can still cancel it themselves at [now].
+  bool canCancelAt(DateTime now) => !isCancelled && (cancelBy == null || now.isBefore(cancelBy!));
+
+  /// "2 seats", "2 seats, 1 item", "3 items".
+  String get summary {
+    final units = products.fold<int>(0, (sum, p) => sum + p.quantity);
+    return [
+      if (items.isNotEmpty) pluralize(items.length, 'seat'),
+      if (units > 0) pluralize(units, 'item'),
+    ].join(', ');
+  }
 }
 
 /// Seats you hold for an event, and when the hold ends.
