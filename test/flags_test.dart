@@ -102,8 +102,7 @@ void main() {
 
     test('a 403 gets words a buyer can act on', () {
       expect(
-        orderErrorMessage(const ApiException(
-            403, "Using promo codes isn't available to you yet")),
+        orderErrorMessage(const ApiException(403, "Using promo codes isn't available to you yet")),
         "Promo codes can't be used right now. Remove the code to place your order.",
       );
       expect(

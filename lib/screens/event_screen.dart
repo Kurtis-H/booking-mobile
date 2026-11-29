@@ -294,8 +294,8 @@ class _EventScreenState extends State<EventScreen> {
   /// Seats and add-ons, less the discount the API quoted for this basket.
   int get _total {
     final flags = SessionScope.of(context).flags;
-    final subtotal = totalCents(_pickable, _selected) +
-        (flags.shop ? _basket.productsCents(_products) : 0);
+    final subtotal =
+        totalCents(_pickable, _selected) + (flags.shop ? _basket.productsCents(_products) : 0);
     final quote = flags.promoCodes ? _basket.quote : null;
     // The quote is for the current basket unless a newer one is on its way.
     if (quote == null || _basket.pricing) return subtotal;
