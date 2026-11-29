@@ -21,7 +21,6 @@ export '../logic/clock.dart' show clockNow;
 
 const seatsPerPage = 100;
 
-
 class EventScreen extends StatefulWidget {
   const EventScreen({super.key, required this.eventId});
   final int eventId;

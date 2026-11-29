@@ -24,7 +24,8 @@ class _OrderScreenState extends State<OrderScreen> {
 
   /// Ask first, in a dialog that says what will happen, then cancel.
   Future<void> _cancel(Order order) async {
-    final what = order.items.isNotEmpty ? 'Your seats go back on sale' : 'The items go back in stock';
+    final what =
+        order.items.isNotEmpty ? 'Your seats go back on sale' : 'The items go back in stock';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

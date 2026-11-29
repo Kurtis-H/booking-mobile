@@ -266,9 +266,8 @@ class FakeBackend {
     if (path.isNotEmpty && path[0] == 'orders') {
       if (user == null) return json({'detail': 'Unknown API key'}, 401);
       if (request.method == 'POST' && path.length == 3 && path[2] == 'cancel') {
-        final order = orders
-            .where((o) => o['id'] == int.tryParse(path[1]) && o['owner'] == user)
-            .firstOrNull;
+        final order =
+            orders.where((o) => o['id'] == int.tryParse(path[1]) && o['owner'] == user).firstOrNull;
         if (order == null) return notFound('Order');
         final (body, status) = _cancel(order);
         return json(body, status);

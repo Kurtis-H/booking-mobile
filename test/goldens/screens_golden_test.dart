@@ -117,8 +117,9 @@ void main() {
   testWidgets('cancelling an order: the confirm dialog', (tester) async {
     phone(tester);
     final backend = FakeBackend.showcase();
-    final order = await backend.api().createOrder(
-        [backend.seatId('B-3'), backend.seatId('B-4')], 'key-user-1');
+    final order = await backend
+        .api()
+        .createOrder([backend.seatId('B-3'), backend.seatId('B-4')], 'key-user-1');
     await pumpApp(tester,
         backend: backend, signedInAs: 'key-user-1', home: OrderScreen(orderId: order.id));
     await tester.tap(find.byKey(const ValueKey('cancel-order')));
