@@ -294,6 +294,7 @@ void main() {
       final app = await pumpApp(tester);
       await openSignIn(tester);
       await tester.ensureVisible(find.text('Use an API key instead (for testers)'));
+      await tester.pumpAndSettle(); // let the scroll land before tapping
       await tester.tap(find.text('Use an API key instead (for testers)'));
       await tester.pumpAndSettle();
       // Below the fold: in the list's cache extent, so "offstage" to finders by default.
