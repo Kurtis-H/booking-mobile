@@ -2006,6 +2006,99 @@
         }
       },
       "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for the flags without a key",
+      "pending": false,
+      "request": {
+        "method": "GET",
+        "path": "/flags",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "content": {
+            "shop": true,
+            "promo_codes": true
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.shop": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.promo_codes": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for the flags with the buyer's key",
+      "pending": false,
+      "request": {
+        "method": "GET",
+        "path": "/flags",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "X-API-Key": [
+            "key-user-98"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "content": {
+            "shop": true,
+            "promo_codes": true
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.shop": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.promo_codes": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
     }
   ],
   "metadata": {
