@@ -120,6 +120,10 @@ class BookingApi {
         if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
       };
 
+  /// Which features are on: for this buyer with a key, for any visitor without.
+  Future<Flags> flags(String? apiKey) async =>
+      Flags.fromJson(await _send('GET', '/flags', apiKey: apiKey) as Json);
+
   Future<List<Order>> listOrders(String apiKey) async {
     final page = await _send('GET', '/orders?limit=50', apiKey: apiKey) as Json;
     return (page['items'] as List<dynamic>).map((o) => Order.fromJson(o as Json)).toList();

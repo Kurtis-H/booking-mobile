@@ -646,4 +646,40 @@ void main() {
     expect(placed.products.single.name, 'Parking');
     expect(placed.promoCode, 'WELCOME10');
   });
+
+  // Flags are matched by type: on or off, the app reads a boolean for each.
+  final flagsBody = {'shop': true, 'promo_codes': true};
+  final flagsRules = {r'$.shop': anyType, r'$.promo_codes': anyType};
+
+  test('which features are on for a visitor', () async {
+    final flags = await recorded(
+      Interaction(
+        description: 'a request for the flags without a key',
+        method: 'GET',
+        path: '/flags',
+        headers: acceptJson,
+        status: 200,
+        responseBody: flagsBody,
+        responseRules: flagsRules,
+      ),
+      (api) => api.flags(null),
+    );
+    expect(flags.shop, isTrue);
+  });
+
+  test('which features are on for a buyer (a rollout answers per buyer)', () async {
+    final flags = await recorded(
+      Interaction(
+        description: "a request for the flags with the buyer's key",
+        method: 'GET',
+        path: '/flags',
+        headers: {...acceptJson, 'X-API-Key': buyer},
+        status: 200,
+        responseBody: flagsBody,
+        responseRules: flagsRules,
+      ),
+      (api) => api.flags(buyer),
+    );
+    expect(flags.promoCodes, isTrue);
+  });
 }

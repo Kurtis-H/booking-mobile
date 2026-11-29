@@ -173,4 +173,13 @@ void main() {
     await tester.pumpAndSettle();
     await shot('shop');
   });
+
+  testWidgets('shop closed by a feature flag', (tester) async {
+    phone(tester);
+    await pumpApp(tester,
+        backend: FakeBackend.showcase()..setFlag('shop', false),
+        signedInAs: 'key-user-1',
+        home: const ShopScreen());
+    await shot('shop_closed');
+  });
 }

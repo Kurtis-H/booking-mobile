@@ -46,12 +46,13 @@ class _EventsScreenState extends State<EventsScreen> {
       appBar: AppBar(
         title: const Text('Upcoming events'),
         actions: [
-          IconButton(
-            tooltip: 'Shop',
-            icon: const Icon(Icons.storefront_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => const ShopScreen())),
-          ),
+          if (session.flags.shop)
+            IconButton(
+              tooltip: 'Shop',
+              icon: const Icon(Icons.storefront_outlined),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const ShopScreen())),
+            ),
           if (session.isSignedIn) ...[
             IconButton(
               tooltip: 'My orders',

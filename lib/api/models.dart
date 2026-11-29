@@ -286,3 +286,21 @@ class Hold {
   final List<int> seatIds;
   final DateTime expiresAt;
 }
+
+/// Which features are on for the caller (GET /flags). A feature being rolled
+/// out answers per buyer, so it's asked again on sign-in and sign-out.
+class Flags {
+  const Flags({required this.shop, required this.promoCodes});
+
+  factory Flags.fromJson(Json json) => Flags(
+        shop: json['shop'] as bool? ?? true,
+        promoCodes: json['promo_codes'] as bool? ?? true,
+      );
+
+  /// What the API answers when nothing has been turned down, and what the
+  /// app assumes until it hears otherwise: the API enforces flags itself.
+  static const allOn = Flags(shop: true, promoCodes: true);
+
+  final bool shop;
+  final bool promoCodes;
+}
