@@ -11,6 +11,12 @@ String orderErrorMessage(Object error) {
       case 401:
         return 'Your session has ended. Please sign in again.';
       case 429:
+        // Too many promo codes tried (pentest BP-10): the API's words, in minutes.
+        if (error.message.contains('promo codes tried')) {
+          final rounded = ((error.retryAfterSeconds ?? 60) / 60).ceil();
+          final minutes = rounded < 1 ? 1 : rounded;
+          return 'Too many promo codes tried. Please wait $minutes ${minutes == 1 ? 'minute' : 'minutes'} before trying another.';
+        }
         final wait = error.retryAfterSeconds;
         return wait != null
             ? 'Too many requests. Please wait $wait seconds and try again.'
@@ -42,7 +48,9 @@ String conflictMessage(ApiException error) {
   }
   // Shop conflicts (stock, add-ons, promo codes): the API's own words are
   // written for buyers, such as "Only 2 of Parking left".
-  if (RegExp(r'left$|sold out$|promo code|Add-ons need|at most \d+ of ').hasMatch(error.message)) {
+  // The hold time limit (pentest BP-09) says when you can hold again.
+  if (RegExp(r"left$|sold out$|promo code|Add-ons need|at most \d+ of |^You've held seats")
+      .hasMatch(error.message)) {
     return error.message;
   }
   return 'Someone just took one of those seats. The seat map has been refreshed, so please pick again.';

@@ -183,4 +183,27 @@ void main() {
     expect(orderErrorMessage(const ApiException(409, 'One or more seats are already taken')),
         startsWith('Someone just took'));
   });
+
+  group('the limits from pentest BP-09 and BP-10', () {
+    test('the hold time limit is shown in the API\'s words', () {
+      const message = "You've held seats for this event for 20 minutes. "
+          'Buy them now, or hold seats again in 9 minutes.';
+      expect(holdErrorMessage(const ApiException(409, message, retryAfterSeconds: 540)), message);
+    });
+
+    test('too many promo codes says how many minutes to wait', () {
+      const blocked = ApiException(
+          429, 'Too many promo codes tried. Please wait before trying another.',
+          retryAfterSeconds: 112);
+      expect(orderErrorMessage(blocked),
+          'Too many promo codes tried. Please wait 2 minutes before trying another.');
+      expect(
+          orderErrorMessage(
+              const ApiException(429, 'Too many promo codes tried.', retryAfterSeconds: 30)),
+          'Too many promo codes tried. Please wait 1 minute before trying another.');
+      expect(
+          orderErrorMessage(const ApiException(429, 'Rate limit exceeded', retryAfterSeconds: 7)),
+          'Too many requests. Please wait 7 seconds and try again.');
+    });
+  });
 }
