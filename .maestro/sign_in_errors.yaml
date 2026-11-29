@@ -1,17 +1,28 @@
-# The sign-in screen explains what went wrong.
+# The sign-in screen explains what went wrong, against the real API.
 appId: dev.kurtish.booking_mobile
 name: Sign-in errors
 ---
 - runFlow: common/open_app.yaml
 - tapOn: "Sign in"
+# Both fields are needed.
 - tapOn:
     text: "Sign in"
     index: 1
-- assertVisible: "Enter an API key."
-- tapOn: {id: "api-key-field"}
-- inputText: "key-not-real"
+- assertVisible: "Enter your email and password."
+# A wrong password gets the same message as an email with no account.
+- tapOn: {id: "email-field"}
+- inputText: "user1@example.test"
+- tapOn: {id: "password-field"}
+- inputText: "not the right password"
 - hideKeyboard
 - tapOn:
     text: "Sign in"
     index: 1
+- assertVisible: "Email or password is incorrect"
+# Testers can still use an API key.
+- tapOn: "Use an API key instead (for testers)"
+- tapOn: {id: "api-key-field"}
+- inputText: "key-not-real"
+- hideKeyboard
+- tapOn: "Sign in with the key"
 - assertVisible: "That API key wasn't recognized."

@@ -241,8 +241,8 @@ void main() {
       await openSignIn(tester);
       await tester.tap(find.text('Create an account'));
       await tester.pumpAndSettle();
-      expect(find.text('At least 12 characters. A short phrase is easy to remember.'),
-          findsOneWidget);
+      expect(
+          find.text('At least 12 characters. A short phrase is easy to remember.'), findsOneWidget);
 
       await tester.enterText(find.byKey(const ValueKey('name-field')), 'Ada');
       await tester.enterText(find.byKey(const ValueKey('email-field')), 'ada@example.test');
@@ -270,8 +270,8 @@ void main() {
           find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await tester.pumpAndSettle();
-      expect(find.text('An account with that email already exists. Sign in instead.'),
-          findsOneWidget);
+      expect(
+          find.text('An account with that email already exists. Sign in instead.'), findsOneWidget);
     });
 
     testWidgets('a session ended elsewhere signs you out and says why', (tester) async {

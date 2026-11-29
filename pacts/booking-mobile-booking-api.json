@@ -2099,6 +2099,401 @@
         }
       },
       "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-in with the right password",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer has an account"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "email": "buyer@example.test",
+            "password": "correct horse battery staple"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.email": {
+              "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "content": {
+            "token": "a-session-token",
+            "expires_at": "2026-11-30T04:00:00.000000+00:00"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.token": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.expires_at": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-in with the wrong password",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer has an account"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "email": "buyer@example.test",
+            "password": "not the right password"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.email": {
+              "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "content": {
+            "detail": "Something went wrong"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.detail": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-up with a new email",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no account uses an email"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/register",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "name": "Ada",
+            "email": "new@example.test",
+            "password": "correct horse battery staple"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.email": {
+              "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "content": {
+            "token": "a-session-token",
+            "expires_at": "2026-11-30T04:00:00.000000+00:00"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.token": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.expires_at": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-up with an email that has an account",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer has an account"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/register",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "name": "Ada",
+            "email": "buyer@example.test",
+            "password": "correct horse battery staple"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.email": {
+              "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "content": {
+            "detail": "Something went wrong"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.detail": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for the buyer's orders with a session",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer is signed in"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/orders",
+        "query": {
+          "limit": [
+            "50"
+          ]
+        },
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer a-session-token"
+          ]
+        },
+        "generators": {
+          "header": {
+            "Authorization": {
+              "expression": "Bearer ${token}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "content": {
+            "items": []
+          },
+          "contentType": "application/json",
+          "encoded": false
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-out",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer is signed in"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer a-session-token"
+          ]
+        },
+        "generators": {
+          "header": {
+            "Authorization": {
+              "expression": "Bearer ${token}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 204
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for the buyer's orders with an ended session",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer has signed out"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/orders",
+        "query": {
+          "limit": [
+            "50"
+          ]
+        },
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer a-session-token"
+          ]
+        },
+        "generators": {
+          "header": {
+            "Authorization": {
+              "expression": "Bearer ${token}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "content": {
+            "detail": "Something went wrong"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.detail": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "type": "Synchronous/HTTP"
     }
   ],
   "metadata": {

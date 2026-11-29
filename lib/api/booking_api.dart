@@ -48,8 +48,7 @@ class BookingApi {
       );
 
   /// Make an account and sign in to it.
-  Future<SignedIn> register(String name, String email, String password) async =>
-      SignedIn.fromJson(
+  Future<SignedIn> register(String name, String email, String password) async => SignedIn.fromJson(
         await _send('POST', '/auth/register',
             body: {'name': name, 'email': email, 'password': password}) as Json,
       );

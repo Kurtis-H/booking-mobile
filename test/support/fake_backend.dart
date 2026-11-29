@@ -140,7 +140,8 @@ class FakeBackend {
     }
 
     switch ((request.method, path[1])) {
-      case ('POST', 'login'): {
+      case ('POST', 'login'):
+        {
           final b = body();
           final address = email(b['email']);
           final password = b['password'];
@@ -158,8 +159,9 @@ class FakeBackend {
             return json({'detail': loginFailed}, 401);
           }
           return started(account.owner, address, 200);
-      }
-      case ('POST', 'register'): {
+        }
+      case ('POST', 'register'):
+        {
           final b = body();
           final address = email(b['email']);
           final password = b['password'];
@@ -176,8 +178,9 @@ class FakeBackend {
           }
           accounts[address] = (owner: 'account:$address', name: name, password: password);
           return started('account:$address', address, 201);
-      }
-      case ('POST', 'logout'): {
+        }
+      case ('POST', 'logout'):
+        {
           final token = (request.headers['authorization'] ?? request.headers['Authorization'] ?? '')
               .replaceFirst('Bearer ', '');
           final session = sessions[token];
@@ -186,7 +189,7 @@ class FakeBackend {
           }
           sessions[token] = (owner: session.owner, revoked: true);
           return http.Response('', 204);
-      }
+        }
     }
     return null;
   }
