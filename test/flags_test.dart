@@ -98,6 +98,7 @@ void main() {
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
       await tapKey(tester, 'more-1');
+      expect(find.text('1 seat · 1 add-on'), findsOneWidget);
       app.backend.setFlag('shop', false); // switched off while choosing
 
       await tester.tap(find.text('Buy 1 seat'));
