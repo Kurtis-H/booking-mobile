@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'api/booking_api.dart';
+import 'api/models.dart';
 
 /// Who is signed in. The booking API identifies buyers by API key; the demo
 /// keys are public test data.
@@ -19,6 +22,22 @@ class Session extends ChangeNotifier {
   String? get apiKey => _apiKey;
   bool get isSignedIn => _apiKey != null;
 
+  /// Which features are on for this buyer. Everything counts as on until the
+  /// API says otherwise, or if it can't be asked: the API refuses a switched
+  /// off feature itself, so the worst case is an order refused with a message.
+  Flags flags = Flags.allOn;
+
+  /// Ask the API again: at launch, on sign-in and sign-out, and after an
+  /// order is refused because a feature was switched off.
+  Future<void> refreshFlags() async {
+    try {
+      flags = await api.flags(_apiKey);
+      notifyListeners();
+    } on ApiException {
+      // Keep what we had.
+    }
+  }
+
   /// Checks the key with a cheap authenticated call before accepting it.
   Future<void> signIn(String key) async {
     final trimmed = key.trim();
@@ -31,11 +50,13 @@ class Session extends ChangeNotifier {
     }
     _apiKey = trimmed;
     notifyListeners();
+    await refreshFlags();
   }
 
   void signOut() {
     _apiKey = null;
     notifyListeners();
+    unawaited(refreshFlags());
   }
 }
 

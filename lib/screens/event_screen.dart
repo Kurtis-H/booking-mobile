@@ -266,8 +266,10 @@ class _EventScreenState extends State<EventScreen> {
       final order = await _api.createOrder(
         _selected,
         session.apiKey!,
-        products: Map.of(_basket.quantities),
-        promoCode: _basket.promoCode,
+        // Only what's on goes in the order: a feature switched off while the
+        // buyer was choosing takes what they'd picked out with it.
+        products: session.flags.shop ? Map.of(_basket.quantities) : const {},
+        promoCode: session.flags.promoCodes ? _basket.promoCode : null,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -279,6 +281,8 @@ class _EventScreenState extends State<EventScreen> {
       if (e.statusCode == 409 || e.statusCode == 404) {
         setState(() => _selected = []);
         await _reload();
+      } else if (e.statusCode == 403) {
+        await session.refreshFlags();
       } else if (e.statusCode == 401) {
         session.signOut();
       }
@@ -289,8 +293,10 @@ class _EventScreenState extends State<EventScreen> {
 
   /// Seats and add-ons, less the discount the API quoted for this basket.
   int get _total {
-    final subtotal = totalCents(_pickable, _selected) + _basket.productsCents(_products);
-    final quote = _basket.quote;
+    final flags = SessionScope.of(context).flags;
+    final subtotal =
+        totalCents(_pickable, _selected) + (flags.shop ? _basket.productsCents(_products) : 0);
+    final quote = flags.promoCodes ? _basket.quote : null;
     // The quote is for the current basket unless a newer one is on its way.
     if (quote == null || _basket.pricing) return subtotal;
     return subtotal - quote.discountCents;
@@ -299,6 +305,10 @@ class _EventScreenState extends State<EventScreen> {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
+    // With the shop off, add-ons aren't shown or sold (the API refuses them too).
+    final addOns = session.flags.shop ? _products : const <Product>[];
+    final units = session.flags.shop ? _basket.units : 0;
+    final quote = session.flags.promoCodes ? _basket.quote : null;
     final event = _event;
     return Scaffold(
       // The hero names the event, so the bar names the task.
@@ -347,7 +357,7 @@ class _EventScreenState extends State<EventScreen> {
                   child: Text(_loadingMore ? 'Loading…' : 'Show more seats'),
                 ),
               ),
-            if (_products.isNotEmpty || session.isSignedIn) ...[
+            if (addOns.isNotEmpty || (session.isSignedIn && session.flags.promoCodes)) ...[
               const SizedBox(height: 16),
               Card(
                 key: const ValueKey('extras'),
@@ -357,19 +367,19 @@ class _EventScreenState extends State<EventScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (_products.isNotEmpty) ...[
+                      if (addOns.isNotEmpty) ...[
                         Text('Add to your seats', style: Theme.of(context).textTheme.titleMedium),
                         const Text(
                           'Parking and drinks need a seat at this event.',
                           style: TextStyle(color: Palette.muted),
                         ),
                         ProductList(
-                          products: _products,
+                          products: addOns,
                           basket: _basket,
                           onChanged: _repriceBasket,
                         ),
                       ],
-                      if (session.isSignedIn)
+                      if (session.isSignedIn && session.flags.promoCodes)
                         PromoField(
                           basket: _basket,
                           onApply: (code) => _basket.applyPromo(code, _selected, session.apiKey!),
@@ -413,12 +423,12 @@ class _EventScreenState extends State<EventScreen> {
                         key: const ValueKey('order-total'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      if (_basket.units > 0 || _basket.quote != null)
+                      if (units > 0 || quote != null)
                         Text(
                           [
                             if (_selected.isNotEmpty) pluralize(_selected.length, 'seat'),
-                            if (_basket.units > 0) pluralize(_basket.units, 'add-on'),
-                            if (_basket.quote case final quote? when quote.discountCents > 0)
+                            if (units > 0) pluralize(units, 'add-on'),
+                            if (quote case final quote? when quote.discountCents > 0)
                               '${_basket.promoCode} −${formatCents(quote.discountCents)}',
                           ].join(' · '),
                           key: const ValueKey('order-breakdown'),

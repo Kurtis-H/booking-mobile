@@ -53,7 +53,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   int get _total {
     final subtotal = _basket.productsCents(_products);
-    final quote = _basket.quote;
+    final quote = SessionScope.of(context).flags.promoCodes ? _basket.quote : null;
     if (quote == null || _basket.pricing) return subtotal;
     return subtotal - quote.discountCents;
   }
@@ -74,7 +74,7 @@ class _ShopScreenState extends State<ShopScreen> {
         const [],
         session.apiKey!,
         products: Map.of(_basket.quantities),
-        promoCode: _basket.promoCode,
+        promoCode: session.flags.promoCodes ? _basket.promoCode : null,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -88,6 +88,7 @@ class _ShopScreenState extends State<ShopScreen> {
         if (e.statusCode == 409) _future = _load();
       });
       if (e.statusCode == 401) session.signOut();
+      if (e.statusCode == 403) await session.refreshFlags();
     } finally {
       if (mounted) setState(() => _buying = false);
     }
@@ -97,6 +98,36 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final units = _basket.units;
+    if (!session.flags.shop) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Shop')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              key: const ValueKey('shop-closed'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('The shop is closed right now',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    const Text('Tickets are still on sale.'),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('See events'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Shop')),
       body: FutureBuilder<List<Product>>(
@@ -126,7 +157,7 @@ class _ShopScreenState extends State<ShopScreen> {
                         basket: _basket,
                         onChanged: () => _basket.reprice(const [], session.apiKey),
                       ),
-                      if (session.isSignedIn)
+                      if (session.isSignedIn && session.flags.promoCodes)
                         PromoField(
                           basket: _basket,
                           onApply: (code) => _basket.applyPromo(code, const [], session.apiKey!),

@@ -100,6 +100,22 @@ class FakeBackend {
 
   static const validKeys = {'key-user-1', 'key-user-2'};
 
+  /// Feature flags, as an admin sets them. `onlyFor` stands in for a partial
+  /// rollout: those buyers have the feature, and no one else does.
+  final flags = <String, ({bool enabled, Set<String>? onlyFor})>{
+    'shop': (enabled: true, onlyFor: null),
+    'promo_codes': (enabled: true, onlyFor: null),
+  };
+
+  void setFlag(String name, bool enabled, {Set<String>? onlyFor}) =>
+      flags[name] = (enabled: enabled, onlyFor: onlyFor);
+
+  bool flagOn(String name, String? user) {
+    final flag = flags[name]!;
+    if (!flag.enabled) return false;
+    return flag.onlyFor == null || (user != null && flag.onlyFor!.contains(user));
+  }
+
   final events = <Map<String, Object>>[];
   final seats = <Map<String, Object>>[];
   final orders = <Map<String, Object>>[];
@@ -254,6 +270,10 @@ class FakeBackend {
             headers: {'content-type': 'application/json', ...headers});
     http.Response notFound(String what) => json({'detail': '$what not found'}, 404);
 
+    if (request.method == 'GET' && path.length == 1 && path[0] == 'flags') {
+      if (key != null && user == null) return json({'detail': 'Unknown API key'}, 401);
+      return json({'shop': flagOn('shop', user), 'promo_codes': flagOn('promo_codes', user)});
+    }
     if (request.method == 'GET' && path.length == 1 && path[0] == 'products') {
       return json([for (final m in merchItems) _product(m.id)]);
     }
@@ -473,6 +493,14 @@ class FakeBackend {
           lines: const [],
           error: (message, status),
         );
+    // The API checks flags itself: hiding a feature in the app isn't enough.
+    if (lines.isNotEmpty && !flagOn('shop', user)) {
+      return fail("Buying products (merch and event add-ons) isn't available to you yet", 403);
+    }
+    final askedCode = body['promo_code'] as String?;
+    if (askedCode != null && askedCode.isNotEmpty && !flagOn('promo_codes', user)) {
+      return fail("Using promo codes isn't available to you yet", 403);
+    }
 
     if (seatIds.isEmpty && lines.isEmpty) return fail('Order at least one seat or product', 422);
     var productsCents = 0;

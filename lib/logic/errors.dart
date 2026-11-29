@@ -6,6 +6,15 @@ String orderErrorMessage(Object error) {
     if (error.isOffline) return "You're offline. Check your connection and try again.";
     if (error.statusCode == 409) return conflictMessage(error);
     switch (error.statusCode) {
+      case 403:
+        // A feature was switched off after the screen opened (GET /flags).
+        if (error.message.contains('promo codes')) {
+          return "Promo codes can't be used right now. Remove the code to place your order.";
+        }
+        if (error.message.contains('Buying products')) {
+          return "The shop has closed for now, so add-ons and merch can't be bought. They've been taken out of your order.";
+        }
+        return "That isn't available right now.";
       case 404:
         return 'One of those seats no longer exists. The seat map has been refreshed.';
       case 401:
