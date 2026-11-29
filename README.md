@@ -10,6 +10,14 @@ A Flutter (Android) app for buying event seats, built on the booking API from [a
 
 These are the app's golden test images, so they always show the current build.
 
+More screens, all golden images too:
+
+| | | | |
+|---|---|---|---|
+| **Hold**<br>![Seats held for you, with the countdown](test/goldens/images/seat_map_held.png) | **Add-ons and promo**<br>![Parking and a drink added, with a promo code](test/goldens/images/event_add_ons.png) | **Shop**<br>![Merch in the basket](test/goldens/images/shop.png) | **Shop switched off**<br>![The shop closed by its feature flag](test/goldens/images/shop_closed.png) |
+| **Sold out**<br>![An event with no seats left](test/goldens/images/sold_out.png) | **My orders**<br>![A buyer's orders](test/goldens/images/my_orders.png) | **Cancel**<br>![The confirm dialog before cancelling](test/goldens/images/cancel_dialog.png) | **Cancelled**<br>![A cancelled and refunded order](test/goldens/images/order_cancelled.png) |
+| **Sign in**<br>![The sign-in screen](test/goldens/images/sign_in.png) | **Plain venue**<br>![A venue with no sections](test/goldens/images/seat_map_plain.png) |  |  |
+
 ## What it does
 
 * Browse upcoming events a page at a time, with seats left and sold-out events marked.
@@ -20,6 +28,7 @@ These are the app's golden test images, so they always show the current build.
 * See your orders and open any of them. Each shows a reference such as `BK-7Q4M-2X9C` to quote to support, and any parking, merch or promo discount bought on the website.
 * Cancel an order for a full refund, until 24 hours before its first event. The screen shows the deadline, and a confirm dialog says what happens (the refund, seats back on sale, can't be undone) before anything changes. Cancelled orders are marked in My orders; after the deadline the app points to support and the reference.
 * Handle what goes wrong on a phone: someone else buys your seat first (409), rate limits (429, using `Retry-After`), an expired session (401), missing events (404), and being offline. Every case has a clear message and a way forward.
+* Follows the API's feature flags: when the shop or promo codes are switched off, or rolled out to some buyers, the app hides them for buyers who don't have them, and explains if one is switched off mid-order.
 * Accessible: each seat is announced as "Seat R2-5, $30.00" with its selected state, and tap targets and text contrast are checked by the tests.
 
 ## How it's tested
@@ -33,7 +42,7 @@ These are the app's golden test images, so they always show the current build.
 | Integration | `integration_test` on an Android emulator | The real app against the **real** API and Postgres, including a seat sold to someone else mid-purchase |
 | End to end | Maestro on the same emulator | Black-box flows a tester would write: buy seats, sign-in errors, the 10-seat limit |
 | Release build | `flutter_test` on the Android config, plus CI checks on the release APK | Release builds allow no plain HTTP and keep no backups. CI checks that a release build without a key fails, and that the release APK isn't debug-signed and doesn't contain the demo key |
-| Consumer contract | Pact (V4 file format) | What this app needs from the API: 16 interactions checked against the app's own client. The API's CI replays them against the real API |
+| Consumer contract | Pact (V4 file format) | What this app needs from the API: 18 interactions checked against the app's own client. The API's CI replays them against the real API |
 
 Unit and widget tests need at least 80% line coverage (`tool/check_coverage.dart`).
 
