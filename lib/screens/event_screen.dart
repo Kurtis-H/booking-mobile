@@ -70,8 +70,7 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   /// After seats or add-ons change: re-price if a promo code is applied.
-  void _repriceBasket() =>
-      unawaited(_basket.reprice(_selected, SessionScope.of(context).apiKey));
+  void _repriceBasket() => unawaited(_basket.reprice(_selected, SessionScope.of(context).apiKey));
 
   @override
   void initState() {
@@ -359,8 +358,7 @@ class _EventScreenState extends State<EventScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_products.isNotEmpty) ...[
-                        Text('Add to your seats',
-                            style: Theme.of(context).textTheme.titleMedium),
+                        Text('Add to your seats', style: Theme.of(context).textTheme.titleMedium),
                         const Text(
                           'Parking and drinks need a seat at this event.',
                           style: TextStyle(color: Palette.muted),
@@ -374,8 +372,7 @@ class _EventScreenState extends State<EventScreen> {
                       if (session.isSignedIn)
                         PromoField(
                           basket: _basket,
-                          onApply: (code) =>
-                              _basket.applyPromo(code, _selected, session.apiKey!),
+                          onApply: (code) => _basket.applyPromo(code, _selected, session.apiKey!),
                         ),
                     ],
                   ),

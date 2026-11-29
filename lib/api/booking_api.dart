@@ -81,8 +81,8 @@ class BookingApi {
     String? promoCode,
   }) async =>
       Order.fromJson(
-        await _send('POST', '/orders',
-            body: _basket(seatIds, products, promoCode), apiKey: apiKey) as Json,
+        await _send('POST', '/orders', body: _basket(seatIds, products, promoCode), apiKey: apiKey)
+            as Json,
       );
 
   /// What a basket would cost, promo code applied, without buying it.

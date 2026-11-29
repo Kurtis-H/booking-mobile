@@ -148,7 +148,9 @@ void main() {
       await tester.tap(find.byKey(ValueKey('seat-$seat')));
     }
     await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('more-1')));
+    // The add-ons are below the venue; a list only builds rows near the screen.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('more-1')), 300,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.byKey(const ValueKey('more-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('promo-open')));

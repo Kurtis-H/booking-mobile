@@ -129,8 +129,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       if (session.isSignedIn)
                         PromoField(
                           basket: _basket,
-                          onApply: (code) =>
-                              _basket.applyPromo(code, const [], session.apiKey!),
+                          onApply: (code) => _basket.applyPromo(code, const [], session.apiKey!),
                         ),
                     ],
                   ),

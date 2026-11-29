@@ -153,7 +153,13 @@ class FakeBackend {
   static const merchItems = [
     (id: 1001, name: 'Tour T-shirt', description: 'Soft cotton, one size', price: 2500, max: 4),
     (id: 1002, name: 'Poster', description: 'A2, signed by the house band', price: 1200, max: 4),
-    (id: 1003, name: 'Tote bag', description: 'Canvas, with the season line-up', price: 1800, max: 4),
+    (
+      id: 1003,
+      name: 'Tote bag',
+      description: 'Canvas, with the season line-up',
+      price: 1800,
+      max: 4
+    ),
   ];
 
   Map<String, Object?> _product(int id) {
@@ -251,7 +257,10 @@ class FakeBackend {
     if (request.method == 'GET' && path.length == 1 && path[0] == 'products') {
       return json([for (final m in merchItems) _product(m.id)]);
     }
-    if (request.method == 'GET' && path.length == 3 && path[0] == 'events' && path[2] == 'products') {
+    if (request.method == 'GET' &&
+        path.length == 3 &&
+        path[0] == 'events' &&
+        path[2] == 'products') {
       final id = int.tryParse(path[1]) ?? 0;
       if (!events.any((e) => e['id'] == id)) return notFound('Event');
       return json([_product(2 * id - 1), _product(2 * id)]);
@@ -472,7 +481,8 @@ class FakeBackend {
       final product = _product(line.id);
       final left = product['stock_left'] as int?;
       if (left == 0) return fail('${product['name']} is sold out');
-      if (left != null && line.quantity > left) return fail('Only $left of ${product['name']} left');
+      if (left != null && line.quantity > left)
+        return fail('Only $left of ${product['name']} left');
       productsCents += (product['price_cents']! as int) * line.quantity;
       final eventId = product['event_id'] as int?;
       if (eventId != null) {

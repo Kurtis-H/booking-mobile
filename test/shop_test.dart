@@ -11,7 +11,8 @@ const buyer = 'key-user-1';
 Finder byKey(String key) => find.byKey(ValueKey(key));
 
 Future<void> tapKey(WidgetTester tester, String key) async {
-  await tester.ensureVisible(byKey(key));
+  // A list only builds rows near the screen, so scroll until it's there.
+  await tester.scrollUntilVisible(byKey(key), 200, scrollable: find.byType(Scrollable).first);
   await tester.tap(byKey(key));
   await tester.pumpAndSettle();
 }
