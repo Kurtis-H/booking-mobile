@@ -20,7 +20,10 @@ name: Sign-in errors
     index: 1
 - assertVisible: "Email or password is incorrect"
 # Testers can still use an API key.
-- tapOn: "Use an API key instead (for testers)"
+# Maestro matches text as a regular expression, so no literal brackets here.
+- scrollUntilVisible:
+    element: "Use an API key instead.*"
+- tapOn: "Use an API key instead.*"
 - tapOn: {id: "api-key-field"}
 - inputText: "key-not-real"
 - hideKeyboard

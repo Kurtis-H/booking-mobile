@@ -293,20 +293,24 @@ void main() {
     testWidgets('testers can still sign in with an API key', (tester) async {
       final app = await pumpApp(tester);
       await openSignIn(tester);
+      await tester.ensureVisible(find.text('Use an API key instead (for testers)'));
       await tester.tap(find.text('Use an API key instead (for testers)'));
       await tester.pumpAndSettle();
+      final withKey = find.widgetWithText(OutlinedButton, 'Sign in with the key');
+      await tester.ensureVisible(withKey);
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.tap(withKey);
       await tester.pumpAndSettle();
       expect(find.text('Enter an API key.'), findsOneWidget);
 
       await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-nobody');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.tap(withKey);
       await tester.pumpAndSettle();
       expect(find.text("That API key wasn't recognized."), findsOneWidget);
 
       await tester.enterText(find.byKey(const ValueKey('api-key-field')), 'key-user-1');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in with the key'));
+      await tester.tap(withKey);
       await tester.pumpAndSettle();
       expect(app.session.apiKey, 'key-user-1');
       expect(find.text('Sign out'), findsOneWidget);
