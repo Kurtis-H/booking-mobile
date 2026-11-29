@@ -192,7 +192,8 @@ void main() {
     });
 
     test('too many promo codes says how many minutes to wait', () {
-      const blocked = ApiException(429, 'Too many promo codes tried. Please wait before trying another.',
+      const blocked = ApiException(
+          429, 'Too many promo codes tried. Please wait before trying another.',
           retryAfterSeconds: 112);
       expect(orderErrorMessage(blocked),
           'Too many promo codes tried. Please wait 2 minutes before trying another.');
@@ -200,7 +201,8 @@ void main() {
           orderErrorMessage(
               const ApiException(429, 'Too many promo codes tried.', retryAfterSeconds: 30)),
           'Too many promo codes tried. Please wait 1 minute before trying another.');
-      expect(orderErrorMessage(const ApiException(429, 'Rate limit exceeded', retryAfterSeconds: 7)),
+      expect(
+          orderErrorMessage(const ApiException(429, 'Rate limit exceeded', retryAfterSeconds: 7)),
           'Too many requests. Please wait 7 seconds and try again.');
     });
   });
