@@ -279,29 +279,29 @@ class _CancelSection extends StatelessWidget {
       return Semantics(
         liveRegion: true,
         child: Container(
-        key: const ValueKey('order-cancelled'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Palette.badSoft,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.undo, color: Palette.bad),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                [
-                  'Cancelled',
-                  if (order.cancelledAt != null) ' on ${formatDateTime(order.cancelledAt!)}',
-                  '. ${formatCents(order.refundCents)} refunded to your card.',
-                ].join(),
-                style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600),
+          key: const ValueKey('order-cancelled'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Palette.badSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.undo, color: Palette.bad),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  [
+                    'Cancelled',
+                    if (order.cancelledAt != null) ' on ${formatDateTime(order.cancelledAt!)}',
+                    '. ${formatCents(order.refundCents)} refunded to your card.',
+                  ].join(),
+                  style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       );
     }
     if (!order.canCancelAt(currentTime())) {

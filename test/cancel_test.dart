@@ -49,7 +49,8 @@ void main() {
     expect(find.textContaining(r'$50.00 refunded to your card'), findsOneWidget);
     // Announced by TalkBack when it appears.
     final banner = tester.widget<Semantics>(find
-        .ancestor(of: find.byKey(const ValueKey('order-cancelled')), matching: find.byType(Semantics))
+        .ancestor(
+            of: find.byKey(const ValueKey('order-cancelled')), matching: find.byType(Semantics))
         .first);
     expect(banner.properties.liveRegion, isTrue);
     expect(find.byKey(const ValueKey('cancel-order')), findsNothing);
