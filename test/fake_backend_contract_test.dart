@@ -89,8 +89,8 @@ Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? 
       return {'token': (await signUp(client))['token']!};
     case 'a buyer has signed out':
       final token = (await signUp(client))['token']! as String;
-      final out = await send(client, 'POST', '/auth/logout',
-          headers: {'Authorization': 'Bearer $token'});
+      final out =
+          await send(client, 'POST', '/auth/logout', headers: {'Authorization': 'Bearer $token'});
       expect(out.statusCode, 204);
       return {'token': token};
   }
@@ -210,8 +210,8 @@ void main() {
           }
         }
 
-        final call = http.Request(
-            request['method']! as String, Uri.parse('http://fake$path${query.isEmpty ? '' : '?$query'}'))
+        final call = http.Request(request['method']! as String,
+            Uri.parse('http://fake$path${query.isEmpty ? '' : '?$query'}'))
           ..headers.addAll(headers);
         if (body != null) call.body = jsonEncode(body);
         final got = await http.Response.fromStream(await client.send(call));
