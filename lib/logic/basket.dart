@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/booking_api.dart';
 import '../api/models.dart';
+import 'errors.dart';
 
 /// Products and a promo code for one order, priced by the API.
 ///
@@ -78,9 +79,12 @@ class Basket extends ChangeNotifier {
     } on ApiException catch (e) {
       if (version != _version) return;
       // 409 is a reason the code can't be used ("That promo code has expired").
-      promoProblem = e.statusCode == 409 || e.statusCode == 404
-          ? e.message
-          : "We couldn't check that code. Please try again.";
+      promoProblem = switch (e.statusCode) {
+        409 || 404 => e.message,
+        // Too many codes tried (pentest BP-10): how long to wait.
+        429 => orderErrorMessage(e),
+        _ => "We couldn't check that code. Please try again.",
+      };
       if (promoCode == code) {
         promoCode = null;
         quote = null;
