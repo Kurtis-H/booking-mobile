@@ -96,6 +96,8 @@ class _PromoFieldState extends State<PromoField> {
                   const SizedBox(width: 8),
                   FilledButton.tonal(
                     key: const ValueKey('promo-apply'),
+                    // The theme makes filled buttons full width; in a row it can't be.
+                    style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
                     onPressed: basket.pricing ? null : _submit,
                     child: Text(basket.pricing ? 'Checking…' : 'Apply'),
                   ),
