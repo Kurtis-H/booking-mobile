@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Kurtis-H/booking-mobile/actions/workflows/ci.yml/badge.svg)](https://github.com/Kurtis-H/booking-mobile/actions/workflows/ci.yml)
 
-A Flutter (Android) app for buying event seats, built on the booking API from [api-performance-lab](https://github.com/Kurtis-H/api-performance-lab). It does the same job as the web app [booking-web](https://github.com/Kurtis-H/booking-web), and it is the mobile target for the Appium and Maestro side of my test framework comparison.
+A Flutter (Android) app for buying event seats, built on the booking API from [api-performance-lab](https://github.com/Kurtis-H/api-performance-lab). It does the same job as the web app [booking-web](https://github.com/Kurtis-H/booking-web) (all but its help chat), and it is the mobile target for the Appium and Maestro side of my test framework comparison.
 
 | Events | Seat map | Seat taken first | Order |
 |---|---|---|---|
@@ -26,6 +26,7 @@ More screens, all golden images too:
 * Hold your seats for 10 minutes while you decide, with a countdown and a Release button. A hold is picked up again when you reopen the event. Seats someone else holds show a clock and can't be picked, and when a hold runs out the app says so.
 * Venues are laid out in sections (Orchestra, Mezzanine, Balcony), each a price tier with its own color, as on the website. Rows stay on one line and a wide section scrolls sideways, with the row letters pinned. Sold seats stay in place as darker seats marked with an X (not just a different color), so rows keep their shape.
 * Add parking or drink vouchers to your seats, and buy merch from the Shop (the storefront icon) with no ticket. Steppers stop at each item's limit and at what's left. Signed in, apply a promo code: the API prices it before you pay, a code it refuses says why, and changing the seats re-prices it.
+* **Pay by card** when the API's `card_checkout` flag is on: test cards only, from a fake processor, with a US shipping address when the order has merch. Declines, a wrong security code and an expired card each get their own message, and the card number is never shown back. Orders show the card's brand and last 4 digits.
 * See your orders and open any of them. Each shows a reference such as `BK-7Q4M-2X9C` to quote to support, and any parking, merch or promo discount bought on the website.
 * Cancel an order for a full refund, until 24 hours before its first event. The screen shows the deadline, and a confirm dialog says what happens (the refund, seats back on sale, can't be undone) before anything changes. Cancelled orders are marked in My orders; after the deadline the app points to support and the reference.
 * Handle what goes wrong on a phone: someone else buys your seat first (409), rate limits (429, using `Retry-After`), an expired session (401), missing events (404), and being offline. Every case has a clear message and a way forward.
@@ -43,7 +44,7 @@ More screens, all golden images too:
 | Integration | `integration_test` on an Android emulator | The real app against the **real** API and Postgres, including a seat sold to someone else mid-purchase |
 | End to end | Maestro on the same emulator | Black-box flows a tester would write: buy seats (signing in with the demo account), sign-in errors (empty fields, a wrong password, an unknown API key), the 10-seat limit |
 | Release build | `flutter_test` on the Android config, plus CI checks on the release APK | Release builds allow no plain HTTP and keep no backups. CI checks that a release build without a key fails, and that the release APK isn't debug-signed and doesn't contain the demo key, email or password |
-| Consumer contract | Pact (V4 file format) | What this app needs from the API: 31 interactions checked against the app's own client, including sign-in, sign-up, sign-out and an ended session. The API's CI replays them against the real API |
+| Consumer contract | Pact (V4 file format) | What this app needs from the API: 34 interactions checked against the app's own client, including sign-in, sign-up, sign-out and an ended session. The API's CI replays them against the real API |
 
 Unit and widget tests need at least 80% line coverage (`tool/check_coverage.dart`).
 
