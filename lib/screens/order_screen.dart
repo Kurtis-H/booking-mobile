@@ -252,6 +252,44 @@ class _Ticket extends StatelessWidget {
                 ],
               ),
             ),
+            if (order.payment case final payment?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.credit_card, size: 20, color: Palette.muted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Paid with ${payment.label}',
+                        key: const ValueKey('order-payment'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (order.shippingAddress case final to?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.local_shipping_outlined, size: 20, color: Palette.muted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        [
+                          'Ships to ${to.name}',
+                          to.line1,
+                          if (to.line2 != null) to.line2!,
+                          '${to.city}, ${to.state} ${to.postalCode}',
+                        ].join('\n'),
+                        key: const ValueKey('order-shipping'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       );

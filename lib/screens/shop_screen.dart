@@ -10,6 +10,7 @@ import '../logic/format.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/checkout_bar.dart';
+import '../widgets/payment_fields.dart';
 import '../widgets/product_list.dart';
 import '../widgets/promo_field.dart';
 import '../widgets/status.dart';
@@ -31,6 +32,17 @@ class _ShopScreenState extends State<ShopScreen> {
   bool _buying = false;
   String? _notice;
 
+  /// The card and shipping address, when card checkout is on: merch is shipped.
+  final _card = CardCheckoutForm();
+
+  @override
+  void initState() {
+    super.initState();
+    _card.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
   Basket get _basket => _basketOrNull ??= Basket(SessionScope.of(context).api)
     ..addListener(() {
       if (mounted) setState(() {});
@@ -51,6 +63,7 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   void dispose() {
     _basketOrNull?.dispose();
+    _card.dispose();
     super.dispose();
   }
 
@@ -67,6 +80,9 @@ class _ShopScreenState extends State<ShopScreen> {
       final ok = await Navigator.of(context)
           .push<bool>(MaterialPageRoute(builder: (_) => const SignInScreen()));
       if (ok != true || !mounted) return;
+      // Signed in now: with card checkout on, the card and address fields have
+      // just appeared. Let the buyer fill them in before buying.
+      if (session.flags.cardCheckout && !_card.ready(ships: true)) return;
     }
     setState(() {
       _buying = true;
@@ -78,6 +94,8 @@ class _ShopScreenState extends State<ShopScreen> {
         session.apiKey,
         products: Map.of(_basket.quantities),
         promoCode: session.flags.promoCodes ? _basket.promoCode : null,
+        card: session.flags.cardCheckout ? _card.card : null,
+        shipTo: session.flags.cardCheckout ? _card.address : null,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -101,6 +119,8 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final units = _basket.units;
+    final paying = session.isSignedIn && session.flags.cardCheckout && units > 0;
+    final waitingForCard = paying && !_card.ready(ships: true);
     if (!session.flags.shop) {
       return Scaffold(
         appBar: AppBar(title: const Text('Shop')),
@@ -173,6 +193,17 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 ),
               ),
+              if (paying) ...[
+                const SizedBox(height: 16),
+                Card(
+                  key: const ValueKey('payment'),
+                  semanticContainer: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: PaymentFields(form: _card, ships: true),
+                  ),
+                ),
+              ],
             ],
           );
         },
@@ -182,7 +213,18 @@ class _ShopScreenState extends State<ShopScreen> {
         notice: _notice,
         totalCents: _total,
         buyKey: const ValueKey('shop-buy'),
-        onBuy: units == 0 || _buying ? null : _buy,
+        onBuy: units == 0 || _buying || waitingForCard ? null : _buy,
+        below: [
+          if (waitingForCard)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Fill in your card details and address to buy.',
+                key: ValueKey('card-needed'),
+                style: TextStyle(color: Palette.muted, fontSize: 13),
+              ),
+            ),
+        ],
         buyLabel: _buying
             ? 'Placing order…'
             : units == 0

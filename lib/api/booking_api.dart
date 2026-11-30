@@ -96,15 +96,28 @@ class BookingApi {
       _send('DELETE', '/events/$eventId/hold', apiKey: apiKey);
 
   /// Buy seats, and optionally products (product id -> quantity) with a promo code.
+  ///
+  /// With card checkout on, pay with [card], and give [shipTo] for merch. The
+  /// card goes in this request only: never in a quote, never stored.
   Future<Order> createOrder(
     List<int> seatIds,
     String? apiKey, {
     Map<int, int> products = const {},
     String? promoCode,
+    CardDetails? card,
+    ShippingAddress? shipTo,
   }) async =>
       Order.fromJson(
-        await _send('POST', '/orders', body: _basket(seatIds, products, promoCode), apiKey: apiKey)
-            as Json,
+        await _send(
+          'POST',
+          '/orders',
+          body: {
+            ..._basket(seatIds, products, promoCode),
+            if (card != null) 'payment': card.toJson(),
+            if (shipTo != null) 'shipping_address': shipTo.toJson(),
+          },
+          apiKey: apiKey,
+        ) as Json,
       );
 
   /// What a basket would cost, promo code applied, without buying it.

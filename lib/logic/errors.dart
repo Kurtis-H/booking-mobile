@@ -6,10 +6,20 @@ String orderErrorMessage(Object error) {
     if (error.isOffline) return "You're offline. Check your connection and try again.";
     if (error.statusCode == 409) return conflictMessage(error);
     switch (error.statusCode) {
+      // Card checkout: a card or address that can't be used (400), a decline
+      // (402) or the processor failing (502). The API's words are written for
+      // buyers, say what to do, and never repeat the card number.
+      case 400:
+      case 402:
+      case 502:
+        return error.message;
       case 403:
         // A feature was switched off after the screen opened (GET /flags).
         if (error.message.contains('promo codes')) {
           return "Promo codes can't be used right now. Remove the code to place your order.";
+        }
+        if (error.message.contains('Paying by card')) {
+          return "Card payment isn't available right now. Please try again.";
         }
         if (error.message.contains('Buying products')) {
           return "The shop has closed for now, so add-ons and merch can't be bought. They've been taken out of your order.";
@@ -21,6 +31,11 @@ String orderErrorMessage(Object error) {
         return 'Your session has ended. Please sign in again.';
       case 429:
         // Too many promo codes tried (pentest BP-10): the API's words, in minutes.
+        if (error.message.contains('cards were refused')) {
+          final rounded = ((error.retryAfterSeconds ?? 60) / 60).ceil();
+          final minutes = rounded < 1 ? 1 : rounded;
+          return 'Too many cards were refused. Please wait $minutes ${minutes == 1 ? 'minute' : 'minutes'} before trying again.';
+        }
         if (error.message.contains('promo codes tried')) {
           final rounded = ((error.retryAfterSeconds ?? 60) / 60).ceil();
           final minutes = rounded < 1 ? 1 : rounded;

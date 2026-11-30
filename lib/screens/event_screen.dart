@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/checkout_bar.dart';
 import '../widgets/event_hero.dart';
 import '../widgets/hold_banner.dart';
+import '../widgets/payment_fields.dart';
 import '../widgets/product_list.dart';
 import '../widgets/promo_field.dart';
 import '../widgets/seat_map.dart';
@@ -65,6 +66,9 @@ class _EventScreenState extends State<EventScreen> {
   Basket? _basketOrNull;
   Basket get _basket => _basketOrNull ??= Basket(_api)..addListener(_basketChanged);
 
+  /// The card, when card checkout is on. Seats and add-ons aren't shipped.
+  final _card = CardCheckoutForm();
+
   BookingApi get _api => SessionScope.of(context).api;
 
   void _basketChanged() {
@@ -80,6 +84,7 @@ class _EventScreenState extends State<EventScreen> {
   @override
   void initState() {
     super.initState();
+    _card.addListener(_basketChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
   }
 
@@ -232,6 +237,7 @@ class _EventScreenState extends State<EventScreen> {
   void dispose() {
     _ticker?.cancel();
     _basketOrNull?.dispose();
+    _card.dispose();
     super.dispose();
   }
 
@@ -266,6 +272,9 @@ class _EventScreenState extends State<EventScreen> {
       final ok = await Navigator.of(context)
           .push<bool>(MaterialPageRoute(builder: (_) => const SignInScreen()));
       if (ok != true || !mounted) return;
+      // Signed in now: with card checkout on, the card fields have just
+      // appeared. Let the buyer fill them in before buying.
+      if (session.flags.cardCheckout && !_card.ready(ships: false)) return;
     }
     setState(() {
       _buying = true;
@@ -279,6 +288,7 @@ class _EventScreenState extends State<EventScreen> {
         // buyer was choosing takes what they'd picked out with it.
         products: session.flags.shop ? Map.of(_basket.quantities) : const {},
         promoCode: session.flags.promoCodes ? _basket.promoCode : null,
+        card: session.flags.cardCheckout ? _card.card : null,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -319,6 +329,8 @@ class _EventScreenState extends State<EventScreen> {
     final units = session.flags.shop ? _basket.units : 0;
     final quote = session.flags.promoCodes ? _basket.quote : null;
     final event = _event;
+    final paying = session.isSignedIn && session.flags.cardCheckout && _selected.isNotEmpty;
+    final waitingForCard = paying && !_card.ready(ships: false);
     return Scaffold(
       // The hero names the event, so the bar names the task.
       appBar: AppBar(title: const Text('Choose seats')),
@@ -398,6 +410,17 @@ class _EventScreenState extends State<EventScreen> {
                 ),
               ),
             ],
+            if (paying) ...[
+              const SizedBox(height: 16),
+              Card(
+                key: const ValueKey('payment'),
+                semanticContainer: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: PaymentFields(form: _card, ships: false),
+                ),
+              ),
+            ],
           ],
         );
       }(),
@@ -415,7 +438,7 @@ class _EventScreenState extends State<EventScreen> {
                         '${_basket.promoCode} −${formatCents(quote.discountCents)}',
                     ].join(' · ')
                   : null,
-              onBuy: _selected.isEmpty || _buying ? null : _buy,
+              onBuy: _selected.isEmpty || _buying || waitingForCard ? null : _buy,
               buyLabel: _buying
                   ? 'Placing order…'
                   : _selected.isEmpty
@@ -424,6 +447,15 @@ class _EventScreenState extends State<EventScreen> {
                           ? 'Buy ${pluralize(_selected.length, 'seat')}'
                           : 'Sign in to buy ${pluralize(_selected.length, 'seat')}',
               below: [
+                if (waitingForCard)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Fill in your card details to buy.',
+                      key: ValueKey('card-needed'),
+                      style: TextStyle(color: Palette.muted, fontSize: 13),
+                    ),
+                  ),
                 if (session.isSignedIn && _selected.isNotEmpty && !_holdMatchesSelection)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

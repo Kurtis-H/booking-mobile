@@ -18,6 +18,9 @@ Map<String, Object> rule(Map<String, Object> matcher) => {
 final integer = rule({'match': 'integer'});
 final anyType = rule({'match': 'type'});
 Map<String, Object> eachLike() => rule({'match': 'type', 'min': 1});
+
+/// Zero or more like the example: an order's seats, say (merch-only orders have none).
+Map<String, Object> eachLikeOrNone() => rule({'match': 'type', 'min': 0});
 Map<String, Object> regex(String pattern) => rule({'match': 'regex', 'regex': pattern});
 
 /// One request and response the app depends on.
@@ -25,6 +28,7 @@ class Interaction {
   Interaction({
     required this.description,
     this.state,
+    this.alsoGiven = const [],
     required this.method,
     required this.path,
     this.pathExpression,
@@ -40,6 +44,9 @@ class Interaction {
 
   final String description;
   final String? state;
+
+  /// More provider states, set up after [state], such as "card checkout is on".
+  final List<String> alsoGiven;
   final String method;
 
   /// The example path; [pathExpression] lets the provider swap in real ids.
@@ -76,6 +83,7 @@ class Interaction {
       if (state != null)
         'providerStates': [
           {'name': state!},
+          for (final more in alsoGiven) {'name': more},
         ],
       'request': {
         'method': method,
