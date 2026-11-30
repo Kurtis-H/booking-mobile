@@ -417,7 +417,11 @@ class FakeBackend {
       if (quoteBody.containsKey('payment') || quoteBody.containsKey('shipping_address')) {
         return json({
           'detail': [
-            {'type': 'extra_forbidden', 'loc': ['body', 'payment'], 'msg': 'Extra inputs are not permitted'}
+            {
+              'type': 'extra_forbidden',
+              'loc': ['body', 'payment'],
+              'msg': 'Extra inputs are not permitted'
+            }
           ]
         }, 422);
       }
@@ -549,9 +553,9 @@ class FakeBackend {
             return json({'detail': 'Add a shipping address for the merch.'}, 400);
           }
           if (!ships && paying.address != null) {
-            return json({
-              'detail': 'Only merch is shipped: leave out the shipping address for this order.'
-            }, 400);
+            return json(
+                {'detail': 'Only merch is shipped: leave out the shipping address for this order.'},
+                400);
           }
           final digits = digitsOf(card['number'] as String);
           final (brand, outcome) = testCards[digits]!;
@@ -644,7 +648,11 @@ class FakeBackend {
       return (card: null, address: null, error: null);
     }
     if (card == null) {
-      return (card: null, address: null, error: ('Add a card to pay with.', 400, const <String, String>{}));
+      return (
+        card: null,
+        address: null,
+        error: ('Add a card to pay with.', 400, const <String, String>{})
+      );
     }
     if ((cardFailures[user] ?? 0) >= 5) {
       return (

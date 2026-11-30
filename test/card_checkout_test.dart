@@ -53,7 +53,8 @@ void main() {
 
   group('card checkout on', () {
     testWidgets('waits for the card, then pays for the seat with it', (tester) async {
-      final app = await pumpApp(tester, backend: checkoutOn(), signedInAs: buyer, home: eventHome(1));
+      final app =
+          await pumpApp(tester, backend: checkoutOn(), signedInAs: buyer, home: eventHome(1));
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
       expect(buyEnabled(tester, 'Buy 1 seat'), isFalse);
@@ -73,10 +74,14 @@ void main() {
 
     for (final (number, says) in [
       ('4000 0000 0000 0002', 'Your card was declined. Try another card.'),
-      ('4000 0000 0000 0119',
-          'The payment service had a problem and you were not charged. Please try again.'),
-      ('4111 1111 1111 1111',
-          'This demo only takes test cards, such as 4242 4242 4242 4242. Never enter a real card.'),
+      (
+        '4000 0000 0000 0119',
+        'The payment service had a problem and you were not charged. Please try again.'
+      ),
+      (
+        '4111 1111 1111 1111',
+        'This demo only takes test cards, such as 4242 4242 4242 4242. Never enter a real card.'
+      ),
     ]) {
       testWidgets('says why $number is refused, and buys nothing', (tester) async {
         final app =
@@ -114,11 +119,13 @@ void main() {
 
       final shipped = app.backend.orders.single['shipping_address']! as Map;
       expect(shipped['state'], 'UT');
-      expect(find.text('Ships to Ada Lovelace\n1 Main St\nEagle Mountain, UT 84005'), findsOneWidget);
+      expect(
+          find.text('Ships to Ada Lovelace\n1 Main St\nEagle Mountain, UT 84005'), findsOneWidget);
     });
 
     testWidgets('sends the card with the order only, never with a quote', (tester) async {
-      final app = await pumpApp(tester, backend: checkoutOn(), signedInAs: buyer, home: eventHome(1));
+      final app =
+          await pumpApp(tester, backend: checkoutOn(), signedInAs: buyer, home: eventHome(1));
       await tester.tap(byKey('seat-R1-1'));
       await tester.pumpAndSettle();
       await fillCard(tester);
@@ -142,7 +149,8 @@ void main() {
       form.expiry.text = '1/2031';
       form.cvc.text = '123';
       final card = form.card!;
-      expect((card.number, card.expMonth, card.expYear, card.cvc), ('4242424242424242', 1, 2031, '123'));
+      expect((card.number, card.expMonth, card.expYear, card.cvc),
+          ('4242424242424242', 1, 2031, '123'));
       form.expiry.text = '13/30';
       expect(form.card, isNull);
       form.dispose();
@@ -175,7 +183,8 @@ void main() {
 
   group('messages', () {
     test('card refusals use the API words', () {
-      expect(orderErrorMessage(const ApiException(402, 'Your card was declined. Try another card.')),
+      expect(
+          orderErrorMessage(const ApiException(402, 'Your card was declined. Try another card.')),
           'Your card was declined. Try another card.');
       expect(
         orderErrorMessage(const ApiException(

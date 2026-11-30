@@ -173,9 +173,7 @@ class Order {
         cancelBy: _date(json['cancel_by']),
         cancelledAt: _date(json['cancelled_at']),
         refundCents: json['refund_cents'] as int? ?? 0,
-        payment: json['payment'] is Map
-            ? PaymentSummary.fromJson(json['payment'] as Json)
-            : null,
+        payment: json['payment'] is Map ? PaymentSummary.fromJson(json['payment'] as Json) : null,
         shippingAddress: json['shipping_address'] is Map
             ? ShippingAddress.fromJson(json['shipping_address'] as Json)
             : null,
