@@ -108,10 +108,10 @@ void main() {
       await type(tester, 'ship-line1', '1 Main St');
       await type(tester, 'ship-city', 'Eagle Mountain');
       await type(tester, 'ship-zip', '84005');
+      // Pick the state the way the field reports it: the menu builds only
+      // the rows on screen, and UT is far down a list of 56.
       await showKey(tester, 'ship-state');
-      await tester.tap(byKey('ship-state'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('UT').last);
+      tester.widget<DropdownButtonFormField<String>>(byKey('ship-state')).onChanged!('UT');
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(byKey('shop-buy')).onPressed, isNotNull);
       await tester.tap(byKey('shop-buy'));
