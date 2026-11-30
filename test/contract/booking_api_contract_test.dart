@@ -13,6 +13,7 @@
 import 'dart:convert';
 
 import 'package:booking_mobile/api/booking_api.dart';
+import 'package:booking_mobile/api/models.dart';
 import 'package:booking_mobile/screens/event_screen.dart' show seatsPerPage;
 import 'package:booking_mobile/screens/events_screen.dart' show eventsPerPage;
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +71,8 @@ Map<String, Map<String, Object>> orderRules(String at) => {
       '$at.reference': regex(r'^BK-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$'),
       '$at.total_cents': integer,
       '$at.created_at': anyType,
-      '$at.items': eachLike(),
+      // Zero or more: a merch-only order has no seats. The example still shows one.
+      '$at.items': eachLikeOrNone(),
       '$at.items[*].seat_id': integer,
       '$at.items[*].price_cents': integer,
     };
@@ -661,9 +663,113 @@ void main() {
     expect(placed.promoCode, 'WELCOME10');
   });
 
+  // Card checkout: the provider turns it on for these ("card checkout is on").
+  const visa = CardDetails(number: '4242424242424242', expMonth: 12, expYear: 2034, cvc: '123');
+  final paidByCard = {'brand': 'visa', 'last4': '4242'};
+  final paidByCardRules = {r'$.payment.brand': anyType, r'$.payment.last4': anyType};
+
+  test('paying for a seat by card', () async {
+    final placed = await recorded(
+      Interaction(
+        description: 'an order for a seat paid by card',
+        state: 'an event with available seats exists',
+        alsoGiven: ['card checkout is on'],
+        method: 'POST',
+        path: '/orders',
+        headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+        body: {
+          'seat_ids': [1],
+          'payment': visa.toJson(),
+        },
+        bodyExpressions: {r'$.seat_ids[0]': r'${seatId}'},
+        status: 201,
+        responseBody: {...order, 'payment': paidByCard},
+        responseRules: {...orderRules(r'$'), ...paidByCardRules},
+      ),
+      (api) => api.createOrder([1], buyer, card: visa),
+    );
+    expect(placed.payment?.label, 'Visa ending 4242');
+  });
+
+  test('paying for merch by card, shipped to an address', () async {
+    const shipTo = ShippingAddress(
+      name: 'Ada Lovelace',
+      line1: '1 Main St',
+      line2: 'Apt 2',
+      city: 'Eagle Mountain',
+      state: 'UT',
+      postalCode: '84005',
+    );
+    final placed = await recorded(
+      Interaction(
+        description: 'a merch order paid by card and shipped',
+        state: 'the shop has products',
+        alsoGiven: ['card checkout is on'],
+        method: 'POST',
+        path: '/orders',
+        headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+        body: {
+          'products': [
+            {'product_id': 9, 'quantity': 1},
+          ],
+          'payment': visa.toJson(),
+          'shipping_address': shipTo.toJson(),
+        },
+        bodyExpressions: {r'$.products[0].product_id': r'${merchId}'},
+        status: 201,
+        responseBody: {
+          ...order,
+          'total_cents': 1200,
+          'items': <Object>[],
+          'payment': paidByCard,
+          'shipping_address': shipTo.toJson(),
+        },
+        responseRules: {
+          ...orderRules(r'$'),
+          ...paidByCardRules,
+          for (final field in ['name', 'line1', 'line2', 'city', 'state', 'postal_code'])
+            '\$.shipping_address.$field': anyType,
+        },
+      ),
+      (api) => api.createOrder(const [], buyer, products: {9: 1}, card: visa, shipTo: shipTo),
+    );
+    expect(placed.shippingAddress?.state, 'UT');
+  });
+
+  test('a 402 with a reason for a declined card', () async {
+    const declined =
+        CardDetails(number: '4000000000000002', expMonth: 12, expYear: 2034, cvc: '123');
+    await expectLater(
+      recorded(
+        Interaction(
+          description: 'an order with a declined card',
+          state: 'an event with available seats exists',
+          alsoGiven: ['card checkout is on'],
+          method: 'POST',
+          path: '/orders',
+          headers: {...acceptJson, 'Content-Type': 'application/json', 'X-API-Key': buyer},
+          body: {
+            'seat_ids': [1],
+            'payment': declined.toJson(),
+          },
+          bodyExpressions: {r'$.seat_ids[0]': r'${seatId}'},
+          status: 402,
+          responseBody: errorBody,
+          responseRules: errorRules,
+        ),
+        (api) => api.createOrder([1], buyer, card: declined),
+      ),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'statusCode', 402)),
+    );
+  });
+
   // Flags are matched by type: on or off, the app reads a boolean for each.
-  final flagsBody = {'shop': true, 'promo_codes': true};
-  final flagsRules = {r'$.shop': anyType, r'$.promo_codes': anyType};
+  final flagsBody = {'shop': true, 'promo_codes': true, 'card_checkout': false};
+  final flagsRules = {
+    r'$.shop': anyType,
+    r'$.promo_codes': anyType,
+    r'$.card_checkout': anyType,
+  };
 
   test('which features are on for a visitor', () async {
     final flags = await recorded(

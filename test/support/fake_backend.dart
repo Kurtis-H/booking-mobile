@@ -4,6 +4,8 @@ import 'package:booking_mobile/api/booking_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'fake_cards.dart';
+
 /// An in-memory stand-in for the booking API that follows the real API's
 /// rules: 401 for unknown keys, 404 for unknown ids, 409 for taken seats.
 class FakeBackend {
@@ -210,7 +212,12 @@ class FakeBackend {
   final flags = <String, ({bool enabled, Set<String>? onlyFor})>{
     'shop': (enabled: true, onlyFor: null),
     'promo_codes': (enabled: true, onlyFor: null),
+    // Off as the API starts: it makes a card part of every order.
+    'card_checkout': (enabled: false, onlyFor: null),
   };
+
+  /// Refused cards per buyer, for the card-testing limit (5, as in the API).
+  final cardFailures = <String, int>{};
 
   void setFlag(String name, bool enabled, {Set<String>? onlyFor}) =>
       flags[name] = (enabled: enabled, onlyFor: onlyFor);
@@ -386,7 +393,11 @@ class FakeBackend {
 
     if (request.method == 'GET' && path.length == 1 && path[0] == 'flags') {
       if (key != null && user == null) return json({'detail': 'Unknown API key'}, 401);
-      return json({'shop': flagOn('shop', user), 'promo_codes': flagOn('promo_codes', user)});
+      return json({
+        'shop': flagOn('shop', user),
+        'promo_codes': flagOn('promo_codes', user),
+        'card_checkout': flagOn('card_checkout', user),
+      });
     }
     if (request.method == 'GET' && path.length == 1 && path[0] == 'products') {
       return json([for (final m in merchItems) _product(m.id)]);
@@ -401,7 +412,16 @@ class FakeBackend {
     }
     if (request.method == 'POST' && path.length == 1 && path[0] == 'quote') {
       if (user == null) return json({'detail': 'Unknown API key'}, 401);
-      final priced = _price(user, jsonDecode(request.body) as Map<String, dynamic>);
+      final quoteBody = jsonDecode(request.body) as Map<String, dynamic>;
+      // A quote is only a price: its schema has no card or address.
+      if (quoteBody.containsKey('payment') || quoteBody.containsKey('shipping_address')) {
+        return json({
+          'detail': [
+            {'type': 'extra_forbidden', 'loc': ['body', 'payment'], 'msg': 'Extra inputs are not permitted'}
+          ]
+        }, 422);
+      }
+      final priced = _price(user, quoteBody);
       if (priced.error case final error?) return json({'detail': error.$1}, error.$2);
       return json({
         'seats_cents': priced.seatsCents,
@@ -508,6 +528,8 @@ class FakeBackend {
               {'detail': 'failed'}, status, {if (retryAfter != null) 'retry-after': retryAfter!});
         }
         final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final paying = _checkout(user, body);
+        if (paying.error case final error?) return json({'detail': error.$1}, error.$2, error.$3);
         final ids = (body['seat_ids'] as List<dynamic>? ?? const []).cast<int>();
         final chosen = ids.map((id) => seats.where((s) => s['id'] == id).firstOrNull).toList();
         if (chosen.any((s) => s == null)) return notFound('Seat');
@@ -518,6 +540,27 @@ class FakeBackend {
         }
         if (chosen.any((s) => ![null, user].contains(heldBy(s!['id']! as int)))) {
           return json({'detail': 'One or more seats are held by another buyer'}, 409);
+        }
+        Map<String, Object>? payment;
+        if (paying.card case final card?) {
+          // Merch is shipped; tickets and add-ons aren't.
+          final ships = priced.lines.any((l) => l.id > 1000);
+          if (ships && paying.address == null) {
+            return json({'detail': 'Add a shipping address for the merch.'}, 400);
+          }
+          if (!ships && paying.address != null) {
+            return json({
+              'detail': 'Only merch is shipped: leave out the shipping address for this order.'
+            }, 400);
+          }
+          final digits = digitsOf(card['number'] as String);
+          final (brand, outcome) = testCards[digits]!;
+          if (outcome != 'approved') {
+            final (status, detail) = declines[outcome]!;
+            if (status == 402) cardFailures[user] = (cardFailures[user] ?? 0) + 1;
+            return json({'detail': detail}, status);
+          }
+          payment = {'brand': brand, 'last4': digits.substring(digits.length - 4)};
         }
         for (final s in chosen) {
           s!['status'] = 'sold';
@@ -557,6 +600,8 @@ class FakeBackend {
             for (final s in chosen)
               {'seat_id': s!['id']!, 'label': s['label']!, 'price_cents': s['price_cents']!}
           ],
+          if (payment != null) 'payment': payment,
+          if (paying.address case final address?) 'shipping_address': address,
         };
         orders.add(order);
         return json(_public(order), 201);
@@ -574,6 +619,79 @@ class FakeBackend {
   }
 
   Map<String, Object> _public(Map<String, Object> o) => Map.of(o)..remove('owner');
+
+  /// The card and address to use, checked the way the API does
+  /// (app/routes/orders.py): required with card checkout on, refused with it off.
+  ({
+    Map<String, dynamic>? card,
+    Map<String, Object>? address,
+    (String, int, Map<String, String>)? error,
+  }) _checkout(String user, Map<String, dynamic> body) {
+    final card = body['payment'] as Map<String, dynamic>?;
+    final given = body['shipping_address'] as Map<String, dynamic>?;
+    if (!flagOn('card_checkout', user)) {
+      if (card != null || given != null) {
+        return (
+          card: null,
+          address: null,
+          error: (
+            "Paying by card at checkout, with a shipping address for merch isn't available to you yet",
+            403,
+            const <String, String>{},
+          ),
+        );
+      }
+      return (card: null, address: null, error: null);
+    }
+    if (card == null) {
+      return (card: null, address: null, error: ('Add a card to pay with.', 400, const <String, String>{}));
+    }
+    if ((cardFailures[user] ?? 0) >= 5) {
+      return (
+        card: null,
+        address: null,
+        error: (
+          'Too many cards were refused. Please wait before trying another.',
+          429,
+          const {'retry-after': '900'},
+        ),
+      );
+    }
+    if (cardProblem(card) case final problem?) {
+      cardFailures[user] = (cardFailures[user] ?? 0) + 1;
+      return (card: null, address: null, error: (problem, 400, const <String, String>{}));
+    }
+    Map<String, Object>? address;
+    if (given != null) {
+      final state = (given['state'] as String).trim().toUpperCase();
+      if (!fakeUsStates.contains(state)) {
+        return (
+          card: null,
+          address: null,
+          error: ('Enter a two-letter US state code, such as UT.', 400, const <String, String>{}),
+        );
+      }
+      final postal = (given['postal_code'] as String).trim();
+      if (!RegExp(r'^\d{5}(-\d{4})?$').hasMatch(postal)) {
+        return (
+          card: null,
+          address: null,
+          error: ('Enter a ZIP code: 12345 or 12345-6789.', 400, const <String, String>{}),
+        );
+      }
+      final line2 = (given['line2'] as String?)?.trim();
+      address = {
+        'name': (given['name'] as String).trim(),
+        'line1': (given['line1'] as String).trim(),
+        if (line2 != null && line2.isNotEmpty) 'line2': line2,
+        'city': (given['city'] as String).trim(),
+        'state': state,
+        'postal_code': postal,
+        'country': 'US',
+      };
+    }
+    return (card: card, address: address, error: null);
+  }
 
   /// Price a basket with the API's rules: products exist and are in stock,
   /// add-ons need a seat at their event, and the promo code can be used.

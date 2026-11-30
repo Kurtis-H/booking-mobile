@@ -152,6 +152,8 @@ class Order {
     this.cancelBy,
     this.cancelledAt,
     this.refundCents = 0,
+    this.payment,
+    this.shippingAddress,
   });
 
   /// Fields newer than the app's first release are optional, so an older API
@@ -171,6 +173,12 @@ class Order {
         cancelBy: _date(json['cancel_by']),
         cancelledAt: _date(json['cancelled_at']),
         refundCents: json['refund_cents'] as int? ?? 0,
+        payment: json['payment'] is Map
+            ? PaymentSummary.fromJson(json['payment'] as Json)
+            : null,
+        shippingAddress: json['shipping_address'] is Map
+            ? ShippingAddress.fromJson(json['shipping_address'] as Json)
+            : null,
       );
 
   static DateTime? _date(Object? value) => value is String ? DateTime.parse(value) : null;
@@ -195,6 +203,12 @@ class Order {
   final DateTime? cancelBy;
   final DateTime? cancelledAt;
   final int refundCents;
+
+  /// The card paid with; null for orders placed without card checkout.
+  final PaymentSummary? payment;
+
+  /// Where the merch goes; null when nothing is shipped.
+  final ShippingAddress? shippingAddress;
 
   bool get isCancelled => status == 'cancelled';
 
@@ -290,19 +304,110 @@ class Hold {
 /// Which features are on for the caller (GET /flags). A feature being rolled
 /// out answers per buyer, so it's asked again on sign-in and sign-out.
 class Flags {
-  const Flags({required this.shop, required this.promoCodes});
+  const Flags({required this.shop, required this.promoCodes, this.cardCheckout = false});
 
   factory Flags.fromJson(Json json) => Flags(
         shop: json['shop'] as bool? ?? true,
         promoCodes: json['promo_codes'] as bool? ?? true,
+        // Off unless the API says so: an older API has no card checkout.
+        cardCheckout: json['card_checkout'] as bool? ?? false,
       );
 
   /// What the API answers when nothing has been turned down, and what the
   /// app assumes until it hears otherwise: the API enforces flags itself.
+  /// Card checkout starts off, as it does in the API.
   static const allOn = Flags(shop: true, promoCodes: true);
 
   final bool shop;
   final bool promoCodes;
+
+  /// Paying by card, with a shipping address for merch.
+  final bool cardCheckout;
+}
+
+/// A card to pay with. Test cards only; only its brand and last four digits
+/// are ever kept by the API. Held in memory for one order, never stored.
+class CardDetails {
+  const CardDetails({
+    required this.number,
+    required this.expMonth,
+    required this.expYear,
+    required this.cvc,
+  });
+
+  final String number;
+  final int expMonth;
+  final int expYear;
+  final String cvc;
+
+  Json toJson() => {'number': number, 'exp_month': expMonth, 'exp_year': expYear, 'cvc': cvc};
+
+  /// Keeps the number and code out of logs and error reports.
+  @override
+  String toString() =>
+      'CardDetails(****${number.length >= 4 ? number.substring(number.length - 4) : ''})';
+}
+
+/// Where merch is shipped: US addresses only.
+class ShippingAddress {
+  const ShippingAddress({
+    required this.name,
+    required this.line1,
+    this.line2,
+    required this.city,
+    required this.state,
+    required this.postalCode,
+    this.country = 'US',
+  });
+
+  factory ShippingAddress.fromJson(Json json) => ShippingAddress(
+        name: json['name'] as String,
+        line1: json['line1'] as String,
+        line2: json['line2'] as String?,
+        city: json['city'] as String,
+        state: json['state'] as String,
+        postalCode: json['postal_code'] as String,
+        country: json['country'] as String? ?? 'US',
+      );
+
+  final String name;
+  final String line1;
+  final String? line2;
+  final String city;
+  final String state;
+  final String postalCode;
+  final String country;
+
+  Json toJson() => {
+        'name': name,
+        'line1': line1,
+        if (line2 != null) 'line2': line2,
+        'city': city,
+        'state': state,
+        'postal_code': postalCode,
+        'country': country,
+      };
+}
+
+/// How an order was paid: all the API keeps of a card.
+class PaymentSummary {
+  const PaymentSummary({required this.brand, required this.last4});
+
+  factory PaymentSummary.fromJson(Json json) =>
+      PaymentSummary(brand: json['brand'] as String, last4: json['last4'] as String);
+
+  final String brand;
+  final String last4;
+
+  /// "Visa ending 4242".
+  String get label => '${_brands[brand] ?? brand} ending $last4';
+
+  static const _brands = {
+    'visa': 'Visa',
+    'mastercard': 'Mastercard',
+    'amex': 'American Express',
+    'discover': 'Discover',
+  };
 }
 
 /// A new session, from signing in or creating an account.

@@ -83,6 +83,9 @@ Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? 
     case 'a buyer has an account':
       await signUp(client);
       return {'email': email};
+    case 'card checkout is on':
+      fake.setFlag('card_checkout', true);
+      return {};
     case 'no account uses an email':
       return {'email': 'new@example.test'};
     case 'a buyer is signed in':
@@ -175,8 +178,12 @@ void main() {
         final request = interaction['request']! as Json;
         final response = interaction['response']! as Json;
         final states = (interaction['providerStates'] as List<Object?>?) ?? const [];
-        final state = states.isEmpty ? null : (states.first! as Json)['name'] as String?;
-        final values = await given(fake, client, state);
+        // Every state the interaction names, in order; their values together.
+        final values = <String, Object>{};
+        for (final state in states.isEmpty ? const <Object?>[null] : states) {
+          final name = state == null ? null : (state as Json)['name'] as String?;
+          values.addAll(await given(fake, client, name));
+        }
         final generators = (request['generators'] as Json?) ?? const {};
 
         var path = request['path']! as String;
