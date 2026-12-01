@@ -1563,7 +1563,7 @@
       "type": "Synchronous/HTTP"
     },
     {
-      "description": "a request for the merch",
+      "description": "a request for the first page of merch",
       "pending": false,
       "providerStates": [
         {
@@ -1573,6 +1573,14 @@
       "request": {
         "method": "GET",
         "path": "/products",
+        "query": {
+          "limit": [
+            "100"
+          ],
+          "after": [
+            "0"
+          ]
+        },
         "headers": {
           "Accept": [
             "application/json"
