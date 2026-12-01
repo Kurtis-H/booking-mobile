@@ -112,7 +112,10 @@ void merchPagingTests() {
       client: MockClient((request) async {
         asked.add(request.url.query);
         final after = int.parse(request.url.queryParameters['after']!);
-        final page = [for (final id in [after + 1, after + 2]) if (id <= 5) _merchItem(id)];
+        final page = [
+          for (final id in [after + 1, after + 2])
+            if (id <= 5) _merchItem(id)
+        ];
         return http.Response(jsonEncode(page), 200, headers: {
           'content-type': 'application/json',
           if (after + 2 < 5) 'link': '</products?limit=100&after=${after + 2}>; rel="next"',

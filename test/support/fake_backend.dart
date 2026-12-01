@@ -404,13 +404,24 @@ class FakeBackend {
       final limit = int.tryParse(q['limit'] ?? '50') ?? -1;
       final after = int.tryParse(q['after'] ?? '0') ?? -1;
       if (limit < 1 || limit > 100 || after < 0) {
-        return json({'detail': [{'msg': 'invalid paging'}]}, 422);
+        return json({
+          'detail': [
+            {'msg': 'invalid paging'}
+          ]
+        }, 422);
       }
-      final rest = [for (final m in merchItems) if (m.id > after) m.id];
+      final rest = [
+        for (final m in merchItems)
+          if (m.id > after) m.id
+      ];
       final page = rest.take(limit).toList();
-      return json([for (final id in page) _product(id)], 200, {
-        if (rest.length > limit) 'link': '</products?limit=$limit&after=${page.last}>; rel="next"',
-      });
+      return json(
+          [for (final id in page) _product(id)],
+          200,
+          {
+            if (rest.length > limit)
+              'link': '</products?limit=$limit&after=${page.last}>; rel="next"',
+          });
     }
     if (request.method == 'GET' &&
         path.length == 3 &&
