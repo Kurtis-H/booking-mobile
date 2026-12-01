@@ -58,7 +58,8 @@ Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? 
     case 'the shop has products':
       final addOns = jsonDecode((await send(client, 'GET', '/events/$eventId/products')).body)
           as List<Object?>;
-      final merch = jsonDecode((await send(client, 'GET', '/products')).body) as List<Object?>;
+      final merch =
+          jsonDecode((await send(client, 'GET', '/products?limit=100')).body) as List<Object?>;
       final inStock = merch.cast<Json>().firstWhere((p) => p['stock_left'] != 0);
       return {
         'eventId': eventId,

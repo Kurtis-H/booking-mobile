@@ -548,10 +548,11 @@ void main() {
   test('the merch', () async {
     final merch = await recorded(
       Interaction(
-        description: 'a request for the merch',
+        description: 'a request for the first page of merch',
         state: 'the shop has products',
         method: 'GET',
         path: '/products',
+        query: {'limit': '$merchPage', 'after': '0'},
         headers: acceptJson,
         status: 200,
         responseBody: [

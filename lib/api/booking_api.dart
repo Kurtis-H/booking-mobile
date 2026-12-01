@@ -20,6 +20,30 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode, $message)';
 }
 
+/// Merch per request; the API's maximum.
+const merchPage = 100;
+
+/// A guard against a server that keeps sending "next": 100 pages is 10,000 items.
+const maxMerchPages = 100;
+
+final _nextLink = RegExp(r';\s*rel="?next"?');
+final _afterParam = RegExp(r'[?&]after=(\d+)');
+
+/// The `after` cursor from a `Link: </products?limit=100&after=42>; rel="next"`
+/// header, or null on the last page. Only the cursor is taken: the app builds
+/// the next URL itself rather than following a URL from a response. A cursor
+/// that doesn't move forward also ends paging, so a bad server can't loop us.
+int? nextMerchCursor(String? link, int current) {
+  if (link == null) return null;
+  for (final part in link.split(',')) {
+    if (!_nextLink.hasMatch(part)) continue;
+    final digits = _afterParam.firstMatch(part)?.group(1);
+    final after = digits == null || digits.length > 15 ? null : int.tryParse(digits);
+    return after != null && after > current ? after : null;
+  }
+  return null;
+}
+
 /// Typed client for the booking API (api-performance-lab).
 class BookingApi {
   BookingApi(
@@ -139,9 +163,23 @@ class BookingApi {
           .toList();
 
   /// Merch, sold without a ticket.
-  Future<List<Product>> merch() async => ((await _send('GET', '/products')) as List<dynamic>)
-      .map((p) => Product.fromJson(p as Json))
-      .toList();
+  /// All merch, following the API's pages (see [nextMerchCursor]).
+  Future<List<Product>> merch() async {
+    final items = <Product>[];
+    var after = 0;
+    for (var page = 1;; page++) {
+      String? link;
+      final body = await _send('GET', '/products?limit=$merchPage&after=$after',
+          onHeaders: (headers) => link = headers['link']);
+      items.addAll((body as List<dynamic>).map((p) => Product.fromJson(p as Json)));
+      final next = nextMerchCursor(link, after);
+      if (next == null) return items;
+      if (page >= maxMerchPages) {
+        throw const ApiException(0, 'The shop has more merch than this app can show.');
+      }
+      after = next;
+    }
+  }
 
   /// The request body for an order or a quote. Empty parts are left out, so a
   /// seats-only order is the same request the app always sent.
@@ -180,6 +218,7 @@ class BookingApi {
     Object? body,
     String? apiKey,
     String? bearer,
+    void Function(Map<String, String> headers)? onHeaders,
   }) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Accept'] = 'application/json';
@@ -212,6 +251,7 @@ class BookingApi {
     }
     if (response.statusCode == 204) return null;
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      onHeaders?.call(response.headers);
       return jsonDecode(utf8.decode(response.bodyBytes));
     }
     throw _toException(response);
