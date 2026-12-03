@@ -90,6 +90,7 @@ Every push and pull request runs:
 * **Analyze, unit, widget and golden tests:** `dart format` check, `flutter analyze`, tests with the coverage gate (including the consumer contract, which must match the committed `pacts/` file), and a self-test of the integration-run script with fake `flutter` and `adb` commands
 * **Build the Android app:** a debug APK, then the release checks. A release build without a key must fail, and a release APK built with a throwaway key must be signed with that key and must not contain the demo key
 * **Integration tests and Maestro on an emulator:** starts Postgres and the booking API, boots an Android 14 emulator, runs `integration_test` through [`tool/run_integration_tests.sh`](tool/run_integration_tests.sh), then installs the APK and runs every Maestro flow
+* **Release size and cold start:** a release APK for x86_64 only, timed over three cold starts with Android's own `am start -W` ([`tool/measure_startup.sh`](tool/measure_startup.sh)), on the same emulator settings as [booking-rn](https://github.com/Kurtis-H/booking-rn), the React Native version, so the two compare fairly. First run: 19.4 MB, and 1,204 / 780 / 579 ms
 * **CodeQL** for the workflows (CodeQL doesn't analyze Dart), and Dependabot for pub, Gradle and Actions
 
 ## How this was built
