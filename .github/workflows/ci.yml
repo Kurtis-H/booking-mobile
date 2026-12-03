@@ -164,13 +164,13 @@ jobs:
       - name: Release APK for x86_64 only, as booking-rn builds it
         run: |
           flutter build apk --release --target-platform android-x64 --dart-define=API_URL=http://10.0.2.2:8000
-          echo "APK size: $(du -h build/app/outputs/flutter-apk/app-release.apk | cut -f1) (x86_64 only)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "APK size: $(stat -c %s build/app/outputs/flutter-apk/app-release.apk) bytes (x86_64 only)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Cold start, three launches
+      - name: Cold start, ten launches
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
