@@ -255,12 +255,24 @@ void main() {
           find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await tester.pumpAndSettle();
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(app.backend.accounts.containsKey('ada@example.test'), isFalse,
+          reason: 'no account until the emailed code is used');
+
+      final sent = app.backend.mail.last;
+      expect(sent.to, 'ada@example.test');
+      expect(sent.subject, 'Confirm your email to finish signing up');
+      await tester.enterText(find.byKey(const ValueKey('code-field')), sent.token!);
+      await tester.tap(find.widgetWithText(FilledButton, 'Finish signing up'));
+      await tester.pumpAndSettle();
       expect(find.text('Sign out'), findsOneWidget);
       expect(app.backend.accounts['ada@example.test']?.name, 'Ada');
     });
 
-    testWidgets('an email that has an account is pointed to sign in', (tester) async {
-      await pumpApp(tester);
+    testWidgets('a taken email gets the same screen, and only the email says why',
+        (tester) async {
+      // Pentest BP-13: the app mustn't tell anyone which emails have accounts.
+      final app = await pumpApp(tester);
       await openSignIn(tester);
       await tester.tap(find.text('Create an account'));
       await tester.pumpAndSettle();
@@ -270,8 +282,34 @@ void main() {
           find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await tester.pumpAndSettle();
-      expect(
-          find.text('An account with that email already exists. Sign in instead.'), findsOneWidget);
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(app.backend.mail.last.subject, 'You already have an account');
+      expect(app.backend.mail.last.token, isNull);
+    });
+
+    testWidgets('a wrong or used code says so', (tester) async {
+      await pumpApp(tester);
+      await openSignIn(tester);
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('name-field')), 'Ada');
+      await tester.enterText(find.byKey(const ValueKey('email-field')), 'ada2@example.test');
+      await tester.enterText(
+          find.byKey(const ValueKey('new-password-field')), 'correct horse battery staple');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const ValueKey('code-field')), 'short');
+      await tester.tap(find.widgetWithText(FilledButton, 'Finish signing up'));
+      await tester.pumpAndSettle();
+      expect(find.text("That code isn't right. Copy it from the email again."), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('code-field')), 'never-issued-but-well-formed-code');
+      await tester.tap(find.widgetWithText(FilledButton, 'Finish signing up'));
+      await tester.pumpAndSettle();
+      expect(find.text(FakeBackend.badLink), findsOneWidget);
+      expect(find.text('Sign out'), findsNothing);
     });
 
     testWidgets('a session ended elsewhere signs you out and says why', (tester) async {

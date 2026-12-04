@@ -844,43 +844,81 @@ void main() {
     );
   });
 
-  test('creating an account signs you in', () async {
-    final started = await recorded(
+  // Sign-up answers the same whether or not the email has an account (pentest
+  // BP-13), so both interactions expect this exact body.
+  const checkEmail = 'Check your email to finish signing up. The link works for 24 hours.';
+
+  test('starting a sign-up says to check your email', () async {
+    final detail = await recorded(
       Interaction(
         description: 'a sign-up with a new email',
         state: 'no account uses an email',
         method: 'POST',
-        path: '/auth/register',
+        path: '/auth/signup',
         headers: sendsJson,
         body: {'name': 'Ada', 'email': 'new@example.test', 'password': password},
         bodyExpressions: {r'$.email': r'${email}'},
+        status: 202,
+        responseBody: {'detail': checkEmail},
+      ),
+      (api) => api.signUp('Ada', 'new@example.test', password),
+    );
+    expect(detail, checkEmail);
+  });
+
+  test('a taken email gets the same answer', () async {
+    final detail = await recorded(
+      Interaction(
+        description: 'a sign-up with an email that has an account',
+        state: 'a buyer has an account',
+        method: 'POST',
+        path: '/auth/signup',
+        headers: sendsJson,
+        body: {'name': 'Ada', 'email': 'buyer@example.test', 'password': password},
+        bodyExpressions: {r'$.email': r'${email}'},
+        status: 202,
+        responseBody: {'detail': checkEmail},
+      ),
+      (api) => api.signUp('Ada', 'buyer@example.test', password),
+    );
+    expect(detail, checkEmail);
+  });
+
+  test('the code from the email makes the account and signs you in', () async {
+    final started = await recorded(
+      Interaction(
+        description: 'confirming a sign-up with its token',
+        state: 'a sign-up is waiting on its email',
+        method: 'POST',
+        path: '/auth/signup/confirm',
+        headers: sendsJson,
+        body: {'token': 'a-signup-token-from-the-email'},
+        bodyExpressions: {r'$.token': r'${token}'},
         status: 201,
         responseBody: signedIn,
         responseRules: signedInRules,
       ),
-      (api) => api.register('Ada', 'new@example.test', password),
+      (api) => api.confirmSignUp('a-signup-token-from-the-email'),
     );
     expect(started.token, session);
   });
 
-  test('a 409 when the email already has an account', () async {
+  test('a wrong or used code gets a 400', () async {
     await expectLater(
       recorded(
         Interaction(
-          description: 'a sign-up with an email that has an account',
-          state: 'a buyer has an account',
+          description: 'confirming a sign-up with a token that was never issued',
           method: 'POST',
-          path: '/auth/register',
+          path: '/auth/signup/confirm',
           headers: sendsJson,
-          body: {'name': 'Ada', 'email': 'buyer@example.test', 'password': password},
-          bodyExpressions: {r'$.email': r'${email}'},
-          status: 409,
+          body: {'token': 'not-a-real-sign-up-token-at-all'},
+          status: 400,
           responseBody: errorBody,
           responseRules: errorRules,
         ),
-        (api) => api.register('Ada', 'buyer@example.test', password),
+        (api) => api.confirmSignUp('not-a-real-sign-up-token-at-all'),
       ),
-      throwsA(apiError(409)),
+      throwsA(apiError(400)),
     );
   });
 

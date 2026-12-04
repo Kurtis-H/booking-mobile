@@ -60,12 +60,28 @@ class Session extends ChangeNotifier {
     await _start(() => api.login(email, password));
   }
 
-  /// Create an account and sign in to it.
+  /// Start a sign-up: the API emails a code (or, for an email that already
+  /// has an account, a note saying so). The answer is the same either way.
   Future<void> signUp(String name, String email, String password) async {
     if (name.trim().isEmpty || email.trim().isEmpty || password.isEmpty) {
       throw const SignInException('Enter your name, email and a password.');
     }
-    await _start(() => api.register(name.trim(), email, password));
+    try {
+      await api.signUp(name.trim(), email, password);
+    } on ApiException catch (e) {
+      throw SignInException(signInErrorMessage(e));
+    }
+  }
+
+  /// Finish a sign-up with the code from the email, and sign in.
+  Future<void> confirmSignUp(String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) throw const SignInException('Paste the code from the email.');
+    // The API's own shape for a code; anything else was mis-pasted.
+    if (!RegExp(r'^[A-Za-z0-9_-]{20,100}$').hasMatch(trimmed)) {
+      throw const SignInException("That code isn't right. Copy it from the email again.");
+    }
+    await _start(() => api.confirmSignUp(trimmed));
   }
 
   Future<void> _start(Future<SignedIn> Function() call) async {
@@ -140,7 +156,8 @@ String signInErrorMessage(ApiException e) {
     return 'Too many attempts. Please try again in $minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
   }
   // 400, 401 and 409 are written for people: a password rule, "Email or
-  // password is incorrect", "An account with that email already exists".
+  // password is incorrect", a sign-up code that's no good, "That email has
+  // an account now".
   if (const {400, 401, 409}.contains(e.statusCode)) return e.message;
   if (e.statusCode == 422) return 'Check the email address and try again.';
   return "We couldn't reach the booking service. Please try again.";

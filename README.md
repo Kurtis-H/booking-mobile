@@ -20,7 +20,7 @@ More screens, all golden images too:
 
 ## What it does
 
-* **Sign in with an email and password**, or create an account (name, email, a password of at least 12 characters, with the rule shown before you type). A wrong email and a wrong password get the same message, and too many attempts say when to try again. The session is kept in memory only, so it goes when the app closes, and signing out ends it on the server too. If the session ends elsewhere (it expires, or the password is changed), the app signs you out and the sign-in screen says why. Testers can still use an API key, behind "Use an API key instead (for testers)". Email fields offer the password manager (autofill hints).
+* **Sign in with an email and password**, or create an account (name, email, a password of at least 12 characters, with the rule shown before you type). Sign-up emails a code, and the account is made when it's pasted in; the app says "Check your email" whether or not the email already has an account, so it can't be used to find out who has one (pentest BP-13). A wrong email and a wrong password get the same message, and too many attempts say when to try again. The session is kept in memory only, so it goes when the app closes, and signing out ends it on the server too. If the session ends elsewhere (it expires, or the password is changed), the app signs you out and the sign-in screen says why. Testers can still use an API key, behind "Use an API key instead (for testers)". Email fields offer the password manager (autofill hints).
 * Browse upcoming events a page at a time, with seats left and sold-out events marked.
 * Pick up to 10 seats on a seat map, see the total, and buy them (signing in first if needed).
 * Hold your seats for 10 minutes while you decide, with a countdown and a Release button. A hold is picked up again when you reopen the event. Seats someone else holds show a clock and can't be picked, and when a hold runs out the app says so.
@@ -44,7 +44,7 @@ More screens, all golden images too:
 | Integration | `integration_test` on an Android emulator | The real app against the **real** API and Postgres, including a seat sold to someone else mid-purchase |
 | End to end | Maestro on the same emulator | Black-box flows a tester would write: buy seats (signing in with the demo account), sign-in errors (empty fields, a wrong password, an unknown API key), the 10-seat limit |
 | Release build | `flutter_test` on the Android config, plus CI checks on the release APK | Release builds allow no plain HTTP and keep no backups. CI checks that a release build without a key fails, and that the release APK isn't debug-signed and doesn't contain the demo key, email or password |
-| Consumer contract | Pact (V4 file format) | What this app needs from the API: 34 interactions checked against the app's own client, including sign-in, sign-up, sign-out and an ended session. The API's CI replays them against the real API |
+| Consumer contract | Pact (V4 file format) | What this app needs from the API: 36 interactions checked against the app's own client, including sign-in, sign-up and its confirmation, sign-out and an ended session. The API's CI replays them against the real API |
 
 Unit and widget tests need at least 80% line coverage (`tool/check_coverage.dart`).
 

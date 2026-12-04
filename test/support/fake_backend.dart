@@ -118,6 +118,24 @@ class FakeBackend {
   /// Failed sign-ins per email; the account locks after 5.
   final loginFailures = <String, int>{};
 
+  /// The real API's sign-up answers (app/routes/auth.py).
+  static const checkEmail = 'Check your email to finish signing up. The link works for 24 hours.';
+  static const badLink =
+      'That sign-up link is wrong, used or expired. Sign up again for a new one.';
+
+  /// Sign-up token -> the sign-up waiting on it (one use).
+  final signups = <String, ({String email, String name, String password})>{};
+
+  /// Every email the fake API "sent", newest last.
+  final mail = <({String to, String subject, String? token})>[];
+
+  /// A sign-up as /auth/signup leaves it; returns the token its email carries.
+  String pendingSignUp(String email, String name, String password) {
+    final token = 'fake-signup-${signups.length + 1}-${DateTime.now().microsecondsSinceEpoch}';
+    signups[token] = (email: email.trim().toLowerCase(), name: name, password: password);
+    return token;
+  }
+
   /// End every session, as a password change would.
   void endAllSessions() {
     for (final token in sessions.keys.toList()) {
@@ -127,7 +145,7 @@ class FakeBackend {
 
   http.Response? _auth(http.Request request, List<String> path,
       http.Response Function(Object body, [int status, Map<String, String> headers]) json) {
-    if (path.length != 2 || path[0] != 'auth') return null;
+    if (path.length < 2 || path.length > 3 || path[0] != 'auth') return null;
     Map<String, dynamic> body() =>
         request.body.isEmpty ? {} : jsonDecode(request.body) as Map<String, dynamic>;
     String email(Object? value) => value is String ? value.trim().toLowerCase() : '';
@@ -141,7 +159,7 @@ class FakeBackend {
       }, status);
     }
 
-    switch ((request.method, path[1])) {
+    switch ((request.method, path.sublist(1).join('/'))) {
       case ('POST', 'login'):
         {
           final b = body();
@@ -162,7 +180,7 @@ class FakeBackend {
           }
           return started(account.owner, address, 200);
         }
-      case ('POST', 'register'):
+      case ('POST', 'signup'):
         {
           final b = body();
           final address = email(b['email']);
@@ -174,12 +192,30 @@ class FakeBackend {
             return json({'detail': 'Some fields are not valid'}, 422);
           }
           if (password.length < 12) return json({'detail': 'Use at least 12 characters'}, 400);
+          // The same answer either way; only the email differs (pentest BP-13).
           if (accounts.containsKey(address)) {
-            return json(
-                {'detail': 'An account with that email already exists. Sign in instead.'}, 409);
+            mail.add((to: address, subject: 'You already have an account', token: null));
+          } else {
+            final token = pendingSignUp(address, name, password);
+            mail.add((
+              to: address,
+              subject: 'Confirm your email to finish signing up',
+              token: token,
+            ));
           }
-          accounts[address] = (owner: 'account:$address', name: name, password: password);
-          return started('account:$address', address, 201);
+          return json({'detail': checkEmail}, 202);
+        }
+      case ('POST', 'signup/confirm'):
+        {
+          final token = body()['token'];
+          final pending = token is String ? signups.remove(token) : null;
+          if (pending == null) return json({'detail': badLink}, 400);
+          if (accounts.containsKey(pending.email)) {
+            return json({'detail': 'That email has an account now. Sign in instead.'}, 409);
+          }
+          accounts[pending.email] =
+              (owner: 'account:${pending.email}', name: pending.name, password: pending.password);
+          return started('account:${pending.email}', pending.email, 201);
         }
       case ('POST', 'logout'):
         {
