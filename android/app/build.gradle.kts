@@ -27,7 +27,9 @@ android {
 
     defaultConfig {
         applicationId = "dev.kurtish.booking_mobile"
-        minSdk = flutter.minSdkVersion
+        // Android 10 (API 29) and up: older versions no longer get security updates
+        // (mobile-security-lab MS-05).
+        minSdk = 29
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

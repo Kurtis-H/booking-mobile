@@ -126,7 +126,7 @@ Very rarely (once in 42 CI runs so far), an integration test on the CI emulator 
 
 ## Security
 
-[mobile-security-lab](https://github.com/Kurtis-H/mobile-security-lab) scans every build of the release APK with MobSF and checks its findings. Four are fixed here: release signing (MS-01), plain HTTP in release builds (MS-02), the demo key in the release binary (MS-03) and backups (MS-04). The fifth, support for Android 7 (MS-05), is an accepted risk.
+[mobile-security-lab](https://github.com/Kurtis-H/mobile-security-lab) scans every build of the release APK with MobSF and checks its findings. All five are fixed here: release signing (MS-01), plain HTTP in release builds (MS-02), the demo key in the release binary (MS-03), backups (MS-04), and installing on Android versions that no longer get security updates (MS-05): the app now needs Android 10 or later.
 
 ## Known gaps
 
