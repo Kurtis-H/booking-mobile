@@ -1,0 +1,40 @@
+# One-off: regenerates the cancel-dialog golden with material_ui 1.12.0, commits it to this
+# branch, and deletes itself in the same commit, so the PR shows the old and new dialog
+# side by side for a visual review.
+name: Regenerate the cancel-dialog golden
+
+on:
+  push:
+    branches: [material-ui-1.12-goldens]
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Regenerate the goldens in the failing file, keep only the changed dialog
+        run: |
+          flutter test --update-goldens test/goldens/screens_golden_test.dart
+          git status --short test/goldens
+          git checkout -- $(git diff --name-only test/goldens | grep -v 'images/cancel_dialog.png' || true) 2>/dev/null || true
+      - name: Commit the new golden and remove this workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/regenerate-cancel-dialog-golden.yml
+          git add test/goldens/images/cancel_dialog.png
+          git commit -m "Regenerate the cancel-dialog golden for material_ui 1.12.0
+
+          Generated in CI with Flutter 3.50.1 by a one-off workflow, which this
+          commit removes."
+          git push
