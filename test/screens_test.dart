@@ -269,8 +269,7 @@ void main() {
       expect(app.backend.accounts['ada@example.test']?.name, 'Ada');
     });
 
-    testWidgets('a taken email gets the same screen, and only the email says why',
-        (tester) async {
+    testWidgets('a taken email gets the same screen, and only the email says why', (tester) async {
       // Pentest BP-13: the app mustn't tell anyone which emails have accounts.
       final app = await pumpApp(tester);
       await openSignIn(tester);

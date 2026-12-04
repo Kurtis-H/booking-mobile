@@ -44,9 +44,9 @@ Future<Json> ok(Future<http.Response> response) async {
 }
 
 /// An account made as a buyer makes one: sign-up, then the code from the email.
-Future<Json> signUp(FakeBackend fake, http.Client client) => ok(send(
-    client, 'POST', '/auth/signup/confirm',
-    body: {'token': fake.pendingSignUp(email, 'Ada', password)}));
+Future<Json> signUp(FakeBackend fake, http.Client client) =>
+    ok(send(client, 'POST', '/auth/signup/confirm',
+        body: {'token': fake.pendingSignUp(email, 'Ada', password)}));
 
 /// Put the fake into a provider state; returns the values the contract fills in.
 Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? state) async {

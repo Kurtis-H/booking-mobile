@@ -76,8 +76,7 @@ class BookingApi {
   /// what to tell the person.
   Future<String> signUp(String name, String email, String password) async =>
       ((await _send('POST', '/auth/signup',
-              body: {'name': name, 'email': email, 'password': password}) as Json)['detail']
-          as String);
+          body: {'name': name, 'email': email, 'password': password}) as Json)['detail'] as String);
 
   /// Finish a sign-up with the code from its email, and sign in.
   Future<SignedIn> confirmSignUp(String token) async => SignedIn.fromJson(

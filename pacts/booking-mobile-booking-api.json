@@ -2706,7 +2706,7 @@
       ],
       "request": {
         "method": "POST",
-        "path": "/auth/register",
+        "path": "/auth/signup",
         "headers": {
           "Accept": [
             "application/json"
@@ -2728,6 +2728,102 @@
           "body": {
             "$.email": {
               "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 202,
+        "body": {
+          "content": {
+            "detail": "Check your email to finish signing up. The link works for 24 hours."
+          },
+          "contentType": "application/json",
+          "encoded": false
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a sign-up with an email that has an account",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a buyer has an account"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/signup",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "name": "Ada",
+            "email": "buyer@example.test",
+            "password": "correct horse battery staple"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.email": {
+              "expression": "${email}",
+              "type": "ProviderState"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 202,
+        "body": {
+          "content": {
+            "detail": "Check your email to finish signing up. The link works for 24 hours."
+          },
+          "contentType": "application/json",
+          "encoded": false
+        }
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "confirming a sign-up with its token",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a sign-up is waiting on its email"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/auth/signup/confirm",
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "content": {
+            "token": "a-signup-token-from-the-email"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.token": {
+              "expression": "${token}",
               "type": "ProviderState"
             }
           }
@@ -2767,16 +2863,11 @@
       "type": "Synchronous/HTTP"
     },
     {
-      "description": "a sign-up with an email that has an account",
+      "description": "confirming a sign-up with a token that was never issued",
       "pending": false,
-      "providerStates": [
-        {
-          "name": "a buyer has an account"
-        }
-      ],
       "request": {
         "method": "POST",
-        "path": "/auth/register",
+        "path": "/auth/signup/confirm",
         "headers": {
           "Accept": [
             "application/json"
@@ -2787,24 +2878,14 @@
         },
         "body": {
           "content": {
-            "name": "Ada",
-            "email": "buyer@example.test",
-            "password": "correct horse battery staple"
+            "token": "not-a-real-sign-up-token-at-all"
           },
           "contentType": "application/json",
           "encoded": false
-        },
-        "generators": {
-          "body": {
-            "$.email": {
-              "expression": "${email}",
-              "type": "ProviderState"
-            }
-          }
         }
       },
       "response": {
-        "status": 409,
+        "status": 400,
         "body": {
           "content": {
             "detail": "Something went wrong"
