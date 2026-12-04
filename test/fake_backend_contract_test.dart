@@ -43,8 +43,10 @@ Future<Json> ok(Future<http.Response> response) async {
   return jsonDecode(r.body) as Json;
 }
 
-Future<Json> signUp(http.Client client) => ok(send(client, 'POST', '/auth/register',
-    body: {'name': 'Ada', 'email': email, 'password': password}));
+/// An account made as a buyer makes one: sign-up, then the code from the email.
+Future<Json> signUp(FakeBackend fake, http.Client client) =>
+    ok(send(client, 'POST', '/auth/signup/confirm',
+        body: {'token': fake.pendingSignUp(email, 'Ada', password)}));
 
 /// Put the fake into a provider state; returns the values the contract fills in.
 Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? state) async {
@@ -82,17 +84,19 @@ Future<Map<String, Object>> given(FakeBackend fake, http.Client client, String? 
       }));
       return {'eventId': eventId, 'orderId': order['id']!};
     case 'a buyer has an account':
-      await signUp(client);
+      await signUp(fake, client);
       return {'email': email};
     case 'card checkout is on':
       fake.setFlag('card_checkout', true);
       return {};
     case 'no account uses an email':
       return {'email': 'new@example.test'};
+    case 'a sign-up is waiting on its email':
+      return {'token': fake.pendingSignUp('new@example.test', 'Ada', password)};
     case 'a buyer is signed in':
-      return {'token': (await signUp(client))['token']!};
+      return {'token': (await signUp(fake, client))['token']!};
     case 'a buyer has signed out':
-      final token = (await signUp(client))['token']! as String;
+      final token = (await signUp(fake, client))['token']! as String;
       final out =
           await send(client, 'POST', '/auth/logout', headers: {'Authorization': 'Bearer $token'});
       expect(out.statusCode, 204);

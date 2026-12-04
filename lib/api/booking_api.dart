@@ -71,10 +71,16 @@ class BookingApi {
         await _send('POST', '/auth/login', body: {'email': email, 'password': password}) as Json,
       );
 
-  /// Make an account and sign in to it.
-  Future<SignedIn> register(String name, String email, String password) async => SignedIn.fromJson(
-        await _send('POST', '/auth/register',
-            body: {'name': name, 'email': email, 'password': password}) as Json,
+  /// Start a sign-up. The API answers the same whether or not the email has
+  /// an account; the account is made when the emailed code is used. Returns
+  /// what to tell the person.
+  Future<String> signUp(String name, String email, String password) async =>
+      ((await _send('POST', '/auth/signup',
+          body: {'name': name, 'email': email, 'password': password}) as Json)['detail'] as String);
+
+  /// Finish a sign-up with the code from its email, and sign in.
+  Future<SignedIn> confirmSignUp(String token) async => SignedIn.fromJson(
+        await _send('POST', '/auth/signup/confirm', body: {'token': token}) as Json,
       );
 
   /// End this session on the server, so the token stops working everywhere.

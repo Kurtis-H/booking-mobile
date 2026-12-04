@@ -198,6 +198,10 @@ class _SignInScreenState extends State<SignInScreen> with _Attempt<SignInScreen>
 }
 
 /// Returns true (via Navigator.pop) when the account is made and signed in.
+///
+/// Two steps: the details, then the code from the email. The second step
+/// looks the same whether or not the email already has an account; only the
+/// email says which (pentest BP-13).
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -209,60 +213,123 @@ class _SignUpScreenState extends State<SignUpScreen> with _Attempt<SignUpScreen>
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
+
+  /// Where the email went, once it has; null while filling in the details.
+  String? _sentTo;
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _code.dispose();
     super.dispose();
   }
 
-  void _create() => attempt((s) => s.signUp(_name.text, _email.text, _password.text));
+  Future<void> _create() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await SessionScope.of(context).signUp(_name.text, _email.text, _password.text);
+      if (mounted) setState(() => _sentTo = _email.text.trim());
+    } on SignInException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void _confirm() => attempt((s) => s.confirmSignUp(_code.text));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Create an account')),
-        body: AutofillGroup(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _field(
-                id: 'name-field',
-                controller: _name,
-                label: 'Name',
-                action: TextInputAction.next,
-                autofill: const [AutofillHints.name],
-              ),
-              const SizedBox(height: 12),
-              _field(
-                id: 'email-field',
-                controller: _email,
-                label: 'Email',
-                keyboard: TextInputType.emailAddress,
-                action: TextInputAction.next,
-                autofill: const [AutofillHints.email],
-              ),
-              const SizedBox(height: 12),
-              _field(
-                id: 'new-password-field',
-                controller: _password,
-                label: 'Password',
-                password: true,
-                helper: 'At least ${Session.minPasswordLength} characters. '
-                    'A short phrase is easy to remember.',
-                error: error,
-                action: TextInputAction.done,
-                autofill: const [AutofillHints.newPassword],
-                onSubmitted: busy ? null : (_) => _create(),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: busy ? null : _create,
-                child: Text(busy ? 'Creating your account…' : 'Create account'),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final sentTo = _sentTo;
+    return Scaffold(
+      appBar: AppBar(title: Text(sentTo == null ? 'Create an account' : 'Check your email')),
+      body: sentTo == null ? _details() : _checkEmail(sentTo),
+    );
+  }
+
+  Widget _details() => AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            _field(
+              id: 'name-field',
+              controller: _name,
+              label: 'Name',
+              action: TextInputAction.next,
+              autofill: const [AutofillHints.name],
+            ),
+            const SizedBox(height: 12),
+            _field(
+              id: 'email-field',
+              controller: _email,
+              label: 'Email',
+              keyboard: TextInputType.emailAddress,
+              action: TextInputAction.next,
+              autofill: const [AutofillHints.email],
+            ),
+            const SizedBox(height: 12),
+            _field(
+              id: 'new-password-field',
+              controller: _password,
+              label: 'Password',
+              password: true,
+              helper: 'At least ${Session.minPasswordLength} characters. '
+                  'A short phrase is easy to remember.',
+              error: error,
+              action: TextInputAction.done,
+              autofill: const [AutofillHints.newPassword],
+              onSubmitted: busy ? null : (_) => _create(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: busy ? null : _create,
+              child: Text(busy ? 'Sending…' : 'Create account'),
+            ),
+          ],
         ),
+      );
+
+  Widget _checkEmail(String sentTo) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'We sent an email to $sentTo. Paste the code from it here to finish signing up.',
+            ),
+          ),
+          const SizedBox(height: 16),
+          _field(
+            id: 'code-field',
+            controller: _code,
+            label: 'Code from the email',
+            error: error,
+            action: TextInputAction.done,
+            autofill: const [AutofillHints.oneTimeCode],
+            onSubmitted: busy ? null : (_) => _confirm(),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: busy ? null : _confirm,
+            child: Text(busy ? 'Signing in…' : 'Finish signing up'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                      _sentTo = null;
+                      _code.clear();
+                      error = null;
+                    }),
+            child: const Text('No email? Try again'),
+          ),
+        ],
       );
 }
