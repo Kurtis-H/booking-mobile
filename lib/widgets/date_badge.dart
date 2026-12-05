@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic/venue_time.dart';
 import '../theme.dart';
 
 const _months = [
@@ -20,12 +21,15 @@ const _months = [
 /// A ticket-stub date: month over day, on white. Decoration only; the full
 /// date is written out next to it, so screen readers skip it.
 class DateBadge extends StatelessWidget {
-  const DateBadge({super.key, required this.when});
+  const DateBadge({super.key, required this.when, this.timeZone});
   final DateTime when;
+
+  /// The venue's zone: the badge shows the venue's day, not the phone's.
+  final String? timeZone;
 
   @override
   Widget build(BuildContext context) {
-    final local = when.toLocal();
+    final local = venueDate(when, timeZone);
     return ExcludeSemantics(
       child: Container(
         width: 54,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../logic/format.dart';
+import '../logic/venue_time.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/date_badge.dart';
@@ -150,7 +151,7 @@ class _EventTile extends StatelessWidget {
                   width: 78,
                   color: Palette.hueFor(event.id),
                   alignment: Alignment.center,
-                  child: DateBadge(when: event.startsAt),
+                  child: DateBadge(when: event.startsAt, timeZone: event.timeZone),
                 ),
                 Expanded(
                   child: Padding(
@@ -161,7 +162,7 @@ class _EventTile extends StatelessWidget {
                         Text(event.name, style: textTheme.titleMedium),
                         const SizedBox(height: 2),
                         Text(event.venue, style: const TextStyle(color: Palette.muted)),
-                        Text(formatDateTime(event.startsAt), style: textTheme.bodySmall),
+                        Text(formatEventTime(event.startsAt, event.timeZone), style: textTheme.bodySmall),
                         const SizedBox(height: 8),
                         _Chip(
                           text: soldOut

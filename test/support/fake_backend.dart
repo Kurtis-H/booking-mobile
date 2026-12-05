@@ -16,6 +16,7 @@ class FakeBackend {
         'name': 'Event $e',
         'venue': 'Venue ${(e - 1) % 3 + 1}',
         'starts_at': DateTime.utc(2027, 1, e + 1, 19).toIso8601String(),
+        'time_zone': 'America/Denver',
       });
       for (var n = 0; n < seatsPerEvent; n++) {
         seats.add({
@@ -49,6 +50,7 @@ class FakeBackend {
         'name': name,
         'venue': venue,
         'starts_at': DateTime.utc(2027, 3, 12 + i * 3, 19, 30).toIso8601String(),
+        'time_zone': 'America/Denver',
       });
       if (id == 1) {
         _addLayout(id, const [

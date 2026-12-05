@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../logic/format.dart';
+import '../logic/venue_time.dart';
 import '../theme.dart';
 import 'date_badge.dart';
 
@@ -25,7 +26,7 @@ class EventHero extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DateBadge(when: event.startsAt),
+          DateBadge(when: event.startsAt, timeZone: event.timeZone),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -36,7 +37,8 @@ class EventHero extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 4),
-                Text('${event.venue} · ${formatDateTime(event.startsAt)}', style: onHue),
+                Text('${event.venue} · ${formatEventTime(event.startsAt, event.timeZone)}',
+                    style: onHue),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 14,
