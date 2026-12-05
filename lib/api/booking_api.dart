@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -19,6 +20,13 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException($statusCode, $message)';
 }
+
+/// How many times to ask again while an earlier try of the same order is still being placed.
+const stillPlacingTries = 4;
+
+/// The API is still placing an earlier try of this order (same idempotency key).
+bool isStillBeingPlaced(ApiException e) =>
+    e.statusCode == 409 && e.message.contains('still being placed');
 
 /// Merch per request; the API's maximum.
 const merchPage = 100;
@@ -129,6 +137,10 @@ class BookingApi {
   ///
   /// With card checkout on, pay with [card], and give [shipTo] for merch. The
   /// card goes in this request only: never in a quote, never stored.
+  ///
+  /// With an [idempotencyKey] (see CheckoutKey), a retry of the same checkout
+  /// can't place a second order. If an earlier try is still being placed, this
+  /// waits as the API asks and tries again, up to [stillPlacingTries] times.
   Future<Order> createOrder(
     List<int> seatIds,
     String? apiKey, {
@@ -136,19 +148,30 @@ class BookingApi {
     String? promoCode,
     CardDetails? card,
     ShippingAddress? shipTo,
-  }) async =>
-      Order.fromJson(
-        await _send(
-          'POST',
-          '/orders',
-          body: {
-            ..._basket(seatIds, products, promoCode),
-            if (card != null) 'payment': card.toJson(),
-            if (shipTo != null) 'shipping_address': shipTo.toJson(),
-          },
-          apiKey: apiKey,
-        ) as Json,
-      );
+    String? idempotencyKey,
+  }) async {
+    final body = {
+      ..._basket(seatIds, products, promoCode),
+      if (card != null) 'payment': card.toJson(),
+      if (shipTo != null) 'shipping_address': shipTo.toJson(),
+    };
+    for (var attempt = 1;; attempt++) {
+      try {
+        return Order.fromJson(
+          await _send('POST', '/orders', body: body, apiKey: apiKey, idempotencyKey: idempotencyKey)
+              as Json,
+        );
+      } on ApiException catch (e) {
+        final again =
+            idempotencyKey != null && isStillBeingPlaced(e) && attempt < stillPlacingTries;
+        if (!again) rethrow;
+        await Future<void>.delayed(stillPlacingWait * min(e.retryAfterSeconds ?? 1, 5));
+      }
+    }
+  }
+
+  /// How long one Retry-After second is while waiting for an earlier try; shorter in tests.
+  Duration stillPlacingWait = const Duration(seconds: 1);
 
   /// What a basket would cost, promo code applied, without buying it.
   Future<Quote> quote(
@@ -224,10 +247,12 @@ class BookingApi {
     Object? body,
     String? apiKey,
     String? bearer,
+    String? idempotencyKey,
     void Function(Map<String, String> headers)? onHeaders,
   }) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['Accept'] = 'application/json';
+    if (idempotencyKey != null) request.headers['Idempotency-Key'] = idempotencyKey;
     final session = bearer ?? sessionToken;
     if (apiKey != null) {
       request.headers['X-API-Key'] = apiKey;

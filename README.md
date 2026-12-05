@@ -30,6 +30,7 @@ More screens, all golden images too:
 * See your orders and open any of them. Each shows a reference such as `BK-7Q4M-2X9C` to quote to support, and any parking, merch or promo discount bought on the website.
 * Cancel an order for a full refund, until 24 hours before its first event. The screen shows the deadline, and a confirm dialog says what happens (the refund, seats back on sale, can't be undone) before anything changes. Cancelled orders are marked in My orders; after the deadline the app points to support and the reference.
 * Handle what goes wrong on a phone: someone else buys your seat first (409), rate limits (429, using `Retry-After`), an expired session (401), missing events (404), and being offline. Every case has a clear message and a way forward.
+* Never buy twice: every try of the same basket sends the same `Idempotency-Key` (`lib/logic/checkout_key.dart`), so a second tap on Buy after a lost answer gets the first order back instead of a second charge ([api-performance-lab docs/idempotency.md](https://github.com/Kurtis-H/api-performance-lab/blob/main/docs/idempotency.md)).
 * Follows the API's feature flags: when the shop or promo codes are switched off, or rolled out to some buyers, the app hides them for buyers who don't have them, and explains if one is switched off mid-order.
 * Accessible: each seat is announced as "Seat R2-5, $30.00" with its selected state, and tap targets and text contrast are checked by the tests.
 

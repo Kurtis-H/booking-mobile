@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/booking_api.dart';
 import '../api/models.dart';
 import '../logic/basket.dart';
+import '../logic/checkout_key.dart';
 import '../logic/clock.dart';
 import '../logic/errors.dart';
 import '../logic/format.dart';
@@ -36,6 +37,9 @@ class EventScreen extends StatefulWidget {
 }
 
 class _EventScreenState extends State<EventScreen> {
+  /// Every try of the same basket is one purchase to the API: a retry can't buy twice.
+  final _checkoutKey = CheckoutKey();
+
   EventSummary? _event;
   final List<Seat> _seats = [];
 
@@ -281,14 +285,21 @@ class _EventScreenState extends State<EventScreen> {
       _notice = null;
     });
     try {
+      // Only what's on goes in the order: a feature switched off while the
+      // buyer was choosing takes what they'd picked out with it.
+      final products = session.flags.shop ? Map.of(_basket.quantities) : const <int, int>{};
+      final promoCode = session.flags.promoCodes ? _basket.promoCode : null;
       final order = await _api.createOrder(
         _selected,
         session.apiKey,
-        // Only what's on goes in the order: a feature switched off while the
-        // buyer was choosing takes what they'd picked out with it.
-        products: session.flags.shop ? Map.of(_basket.quantities) : const {},
-        promoCode: session.flags.promoCodes ? _basket.promoCode : null,
+        products: products,
+        promoCode: promoCode,
         card: session.flags.cardCheckout ? _card.card : null,
+        idempotencyKey: _checkoutKey.keyFor({
+          'seats': _selected,
+          'products': products.map((id, n) => MapEntry('$id', n)),
+          'promo': promoCode,
+        }),
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -297,7 +308,7 @@ class _EventScreenState extends State<EventScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _notice = orderErrorMessage(e));
-      if (e.statusCode == 409 || e.statusCode == 404) {
+      if ((e.statusCode == 409 || e.statusCode == 404) && !isCheckoutKeyConflict(e)) {
         setState(() => _selected = []);
         await _reload();
       } else if (e.statusCode == 403) {

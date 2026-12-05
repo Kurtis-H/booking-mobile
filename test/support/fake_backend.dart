@@ -380,6 +380,16 @@ class FakeBackend {
 
   /// Set to make the next order fail with this status (and optional Retry-After).
   int? failNextOrderWith;
+
+  /// Set to place the next order but lose the answer, as when the connection
+  /// drops after paying: the app sees a network error.
+  bool loseNextOrderAnswer = false;
+
+  /// "owner key" -> the order placed with that Idempotency-Key, and its body.
+  final orderKeys = <String, ({String body, int orderId})>{};
+
+  /// The Idempotency-Key of every order request, in order (null when none was sent).
+  final orderKeysSent = <String?>[];
   String? retryAfter;
   bool offline = false;
 
@@ -589,6 +599,20 @@ class FakeBackend {
               {'detail': 'failed'}, status, {if (retryAfter != null) 'retry-after': retryAfter!});
         }
         final body = jsonDecode(request.body) as Map<String, dynamic>;
+        // Idempotency-Key, as the API does it (docs/idempotency.md): the same
+        // key and body give back the first order; another body is refused.
+        final idemKey = request.headers['Idempotency-Key'] ?? request.headers['idempotency-key'];
+        orderKeysSent.add(idemKey);
+        if (idemKey != null) {
+          if (orderKeys['$user $idemKey'] case final earlier?) {
+            if (earlier.body != request.body) {
+              return json(
+                  {'detail': 'This Idempotency-Key was already used for a different order.'}, 409);
+            }
+            final placed = orders.firstWhere((o) => o['id'] == earlier.orderId);
+            return json(_public(placed), 201, {'idempotent-replayed': 'true'});
+          }
+        }
         final paying = _checkout(user, body);
         if (paying.error case final error?) return json({'detail': error.$1}, error.$2, error.$3);
         final ids = (body['seat_ids'] as List<dynamic>? ?? const []).cast<int>();
@@ -665,6 +689,13 @@ class FakeBackend {
           if (paying.address case final address?) 'shipping_address': address,
         };
         orders.add(order);
+        if (idemKey != null) {
+          orderKeys['$user $idemKey'] = (body: request.body, orderId: order['id']! as int);
+        }
+        if (loseNextOrderAnswer) {
+          loseNextOrderAnswer = false;
+          throw http.ClientException('connection lost after the order was placed');
+        }
         return json(_public(order), 201);
       }
       if (path.length == 1) {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/booking_api.dart';
 import '../api/models.dart';
 import '../logic/basket.dart';
+import '../logic/checkout_key.dart';
 import '../logic/errors.dart';
 import '../logic/format.dart';
 import '../session.dart';
@@ -26,6 +27,9 @@ class ShopScreen extends StatefulWidget {
 }
 
 class _ShopScreenState extends State<ShopScreen> {
+  /// Every try of the same basket is one purchase to the API: a retry can't buy twice.
+  final _checkoutKey = CheckoutKey();
+
   Future<List<Product>>? _future;
   List<Product> _products = const [];
   Basket? _basketOrNull;
@@ -89,13 +93,19 @@ class _ShopScreenState extends State<ShopScreen> {
       _notice = null;
     });
     try {
+      final products = Map.of(_basket.quantities);
+      final promoCode = session.flags.promoCodes ? _basket.promoCode : null;
       final order = await session.api.createOrder(
         const [],
         session.apiKey,
-        products: Map.of(_basket.quantities),
-        promoCode: session.flags.promoCodes ? _basket.promoCode : null,
+        products: products,
+        promoCode: promoCode,
         card: session.flags.cardCheckout ? _card.card : null,
         shipTo: session.flags.cardCheckout ? _card.address : null,
+        idempotencyKey: _checkoutKey.keyFor({
+          'products': products.map((id, n) => MapEntry('$id', n)),
+          'promo': promoCode,
+        }),
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
