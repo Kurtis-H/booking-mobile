@@ -34,19 +34,32 @@ void main() {
   group('CheckoutKey', () {
     test('keeps one key for the same basket', () {
       final keys = CheckoutKey();
-      final first = keys.keyFor({'seats': [1, 2]});
-      expect(keys.keyFor({'seats': [1, 2]}), first);
+      final first = keys.keyFor({
+        'seats': [1, 2]
+      });
+      expect(
+          keys.keyFor({
+            'seats': [1, 2]
+          }),
+          first);
       expect(first, matches(RegExp(r'^[0-9a-f]{32}$')));
     });
 
     test('makes a new key when the basket changes', () {
       final keys = CheckoutKey();
-      final first = keys.keyFor({'seats': [1]});
-      expect(keys.keyFor({'seats': [1, 3]}), isNot(first));
+      final first = keys.keyFor({
+        'seats': [1]
+      });
+      expect(
+          keys.keyFor({
+            'seats': [1, 3]
+          }),
+          isNot(first));
     });
 
     test('two checkouts get different keys', () {
-      expect(CheckoutKey(random: Random(1)).keyFor({}), isNot(CheckoutKey(random: Random(2)).keyFor({})));
+      expect(CheckoutKey(random: Random(1)).keyFor({}),
+          isNot(CheckoutKey(random: Random(2)).keyFor({})));
     });
   });
 
@@ -87,7 +100,8 @@ void main() {
           return _stillPlacing();
         }),
       )..stillPlacingWait = Duration.zero;
-      await expectLater(api.createOrder([1], 'k', idempotencyKey: 'abc'), throwsA(isA<ApiException>()));
+      await expectLater(
+          api.createOrder([1], 'k', idempotencyKey: 'abc'), throwsA(isA<ApiException>()));
       expect(tries, stillPlacingTries);
     });
 
@@ -108,7 +122,8 @@ void main() {
   group('messages', () {
     test('a key conflict is not a seat problem', () {
       const placing = ApiException(409, 'This order is still being placed. Check your orders.');
-      const reused = ApiException(409, 'This Idempotency-Key was already used for a different order.');
+      const reused =
+          ApiException(409, 'This Idempotency-Key was already used for a different order.');
       expect(orderErrorMessage(placing), contains('still being placed'));
       expect(orderErrorMessage(reused), contains('basket changed'));
       expect(isCheckoutKeyConflict(placing), isTrue);
