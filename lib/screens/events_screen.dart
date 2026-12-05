@@ -162,7 +162,8 @@ class _EventTile extends StatelessWidget {
                         Text(event.name, style: textTheme.titleMedium),
                         const SizedBox(height: 2),
                         Text(event.venue, style: const TextStyle(color: Palette.muted)),
-                        Text(formatEventTime(event.startsAt, event.timeZone), style: textTheme.bodySmall),
+                        Text(formatEventTime(event.startsAt, event.timeZone),
+                            style: textTheme.bodySmall),
                         const SizedBox(height: 8),
                         _Chip(
                           text: soldOut
