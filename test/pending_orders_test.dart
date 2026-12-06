@@ -102,6 +102,20 @@ void main() {
       pending.dispose();
     });
 
+    test('a second tap on Buy that goes through settles the saved copy', () async {
+      var sent = 0;
+      final pending = PendingOrders(send: (_) async {
+        sent += 1;
+        return _order(11);
+      });
+      pending.save(key: 'k1', seatIds: [1]);
+      pending.markPlaced('k1', _order(11));
+      await pending.sendWaiting();
+      expect(pending.all.single.status, PendingStatus.placed);
+      expect(sent, 0);
+      pending.dispose();
+    });
+
     test('saving the same checkout twice keeps one', () {
       final pending = PendingOrders(send: (_) async => _order(1));
       pending
@@ -150,7 +164,6 @@ void main() {
     await tester.pumpWidget(BookingApp(session: app.session, home: const OrdersScreen()));
     await tester.pumpAndSettle();
     expect(find.textContaining('placed as order #'), findsOneWidget);
-    app.session.pending.dispose();
   });
 
   testWidgets('signing out forgets saved orders, so the next buyer never pays for them',
@@ -171,6 +184,5 @@ void main() {
     await tester.runAsync(() => app.session.pending.sendWaiting());
     expect(app.session.pending.all, isEmpty);
     expect(backend.orders, isEmpty);
-    app.session.pending.dispose();
   });
 }

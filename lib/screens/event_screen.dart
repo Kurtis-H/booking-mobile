@@ -305,6 +305,7 @@ class _EventScreenState extends State<EventScreen> {
         card: card,
         idempotencyKey: key,
       );
+      session.pending.markPlaced(key, order);
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: order.id, justBought: true)),

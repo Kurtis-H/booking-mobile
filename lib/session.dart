@@ -29,6 +29,12 @@ class Session extends ChangeNotifier {
   /// sign-out: a saved order must never be placed for whoever signs in next.
   late final PendingOrders pending;
 
+  @override
+  void dispose() {
+    pending.dispose();
+    super.dispose();
+  }
+
   /// A demo account from the API's seed data, for the demo button. Null in
   /// release builds: the compiler drops the strings, so they aren't shipped in
   /// the APK (mobile-security-lab MS-03).

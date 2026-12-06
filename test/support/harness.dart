@@ -14,6 +14,8 @@ Future<({FakeBackend backend, Session session})> pumpApp(
 }) async {
   final fake = backend ?? FakeBackend();
   final session = Session(fake.api());
+  // Stops the offline-order timer, which would otherwise outlive the test.
+  addTearDown(session.dispose);
   // As at launch (main.dart): ask which features are on. Signing in asks again.
   await session.refreshFlags();
   if (signedInAs != null) await session.signInWithKey(signedInAs);

@@ -145,6 +145,20 @@ class PendingOrders extends ChangeNotifier {
     }
   }
 
+  /// The buyer tapped Buy again and it went through: the saved copy (same
+  /// key, so the same order) is done too, and won't be sent again.
+  void markPlaced(String key, Order order) {
+    for (final o in _orders) {
+      if (o.key == key && o.status == PendingStatus.waiting) {
+        o
+          ..status = PendingStatus.placed
+          ..order = order;
+      }
+    }
+    if (!anyWaiting) _stopTimer();
+    notifyListeners();
+  }
+
   /// Forget every saved order, sent or not: on sign-out.
   void forgetAll() {
     _orders.clear();
