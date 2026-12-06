@@ -42,82 +42,82 @@ class _OrdersScreenState extends State<OrdersScreen> {
       );
 
   Widget _list() => FutureBuilder<List<Order>>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.hasError) return ErrorView(error: snap.error!);
-            if (!snap.hasData) return const LoadingView(label: 'Loading your orders…');
-            final orders = snap.data!;
-            if (orders.isEmpty) {
-              return const Center(child: Text("You haven't bought anything yet."));
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, i) {
-                final order = orders[i];
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('order-${order.id}'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: order.id)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: Palette.accentSoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.confirmation_number_outlined,
-                                color: Palette.accent),
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) return ErrorView(error: snap.error!);
+          if (!snap.hasData) return const LoadingView(label: 'Loading your orders…');
+          final orders = snap.data!;
+          if (orders.isEmpty) {
+            return const Center(child: Text("You haven't bought anything yet."));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: orders.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, i) {
+              final order = orders[i];
+              return Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('order-${order.id}'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: order.id)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Palette.accentSoft,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text('Order #${order.id}',
-                                        style: Theme.of(context).textTheme.titleMedium),
-                                    if (order.isCancelled) ...[
-                                      const SizedBox(width: 8),
-                                      const _CancelledChip(),
-                                    ],
+                          child:
+                              const Icon(Icons.confirmation_number_outlined, color: Palette.accent),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text('Order #${order.id}',
+                                      style: Theme.of(context).textTheme.titleMedium),
+                                  if (order.isCancelled) ...[
+                                    const SizedBox(width: 8),
+                                    const _CancelledChip(),
                                   ],
-                                ),
-                                Text(
-                                  '${order.summary} · ${formatDateTime(order.createdAt)}',
-                                  style: const TextStyle(color: Palette.muted),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                              Text(
+                                '${order.summary} · ${formatDateTime(order.createdAt)}',
+                                style: const TextStyle(color: Palette.muted),
+                              ),
+                            ],
                           ),
-                          Text(
-                            order.isCancelled
-                                ? '${formatCents(order.refundCents)}\nrefunded'
-                                : formatCents(order.totalCents),
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: order.isCancelled ? Palette.bad : null,
-                            ),
+                        ),
+                        Text(
+                          order.isCancelled
+                              ? '${formatCents(order.refundCents)}\nrefunded'
+                              : formatCents(order.totalCents),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: order.isCancelled ? Palette.bad : null,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            );
-          },
-        );
+                ),
+              );
+            },
+          );
+        },
+      );
 }
 
 /// Orders saved while offline: waiting, being sent, placed, or not placed and why.
@@ -184,8 +184,8 @@ class _PendingOrdersState extends State<_PendingOrders> {
                     child: const Text('Try now'),
                   ),
                 const Spacer(),
-                if (orders.any((o) =>
-                    o.status == PendingStatus.placed || o.status == PendingStatus.failed))
+                if (orders.any(
+                    (o) => o.status == PendingStatus.placed || o.status == PendingStatus.failed))
                   TextButton(onPressed: _pending!.clearFinished, child: const Text('Dismiss')),
               ],
             ),

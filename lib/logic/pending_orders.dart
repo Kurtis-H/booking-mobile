@@ -69,8 +69,7 @@ class PendingOrders extends ChangeNotifier {
   static const cardNotSaved =
       "You're offline. Card details are never saved on the phone, so try again "
       "when you're back online.";
-  static const saved =
-      "You're offline. Your order is saved and will be placed when you're back "
+  static const saved = "You're offline. Your order is saved and will be placed when you're back "
       'online, if the seats are still free. Nothing is charged until then.';
 
   final List<PendingOrder> _orders = [];
@@ -155,7 +154,8 @@ class PendingOrders extends ChangeNotifier {
 
   /// Forget the placed and failed ones, once the buyer has seen them.
   void clearFinished() {
-    _orders.removeWhere((o) => o.status == PendingStatus.placed || o.status == PendingStatus.failed);
+    _orders
+        .removeWhere((o) => o.status == PendingStatus.placed || o.status == PendingStatus.failed);
     notifyListeners();
   }
 
