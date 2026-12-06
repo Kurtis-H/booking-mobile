@@ -63,6 +63,13 @@ String loadErrorMessage(Object error) {
 /// telling someone at the buyer limit that "someone took their seat" sends
 /// them hunting for seats they can never buy.
 String conflictMessage(ApiException error) {
+  // The same checkout sent again (idempotency key): never a seat problem.
+  if (isStillBeingPlaced(error)) {
+    return 'Your order is still being placed. Check My orders in a moment before trying again.';
+  }
+  if (error.message.contains('used for a different order')) {
+    return 'Your basket changed while an order was being placed. Check My orders, then try again.';
+  }
   if (error.message.contains('held by another buyer')) {
     return 'Someone is holding one of those seats right now. The seat map has been refreshed, so please pick again.';
   }
@@ -79,6 +86,11 @@ String conflictMessage(ApiException error) {
   }
   return 'Someone just took one of those seats. The seat map has been refreshed, so please pick again.';
 }
+
+/// A 409 about the checkout's idempotency key, not about seats or stock.
+bool isCheckoutKeyConflict(ApiException error) =>
+    error.statusCode == 409 &&
+    (isStillBeingPlaced(error) || error.message.contains('used for a different order'));
 
 /// What went wrong placing or changing a hold.
 String holdErrorMessage(Object error) {
