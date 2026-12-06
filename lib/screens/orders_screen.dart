@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../logic/format.dart';
+import '../logic/pending_orders.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/status.dart';
@@ -24,10 +25,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _future ??= session.api.listOrders(session.apiKey);
   }
 
+  void _refresh() {
+    final session = SessionScope.of(context);
+    setState(() => _future = session.api.listOrders(session.apiKey));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('My orders')),
-        body: FutureBuilder<List<Order>>(
+        body: Column(
+          children: [
+            _PendingOrders(onPlaced: _refresh),
+            Expanded(child: _list()),
+          ],
+        ),
+      );
+
+  Widget _list() => FutureBuilder<List<Order>>(
           future: _future,
           builder: (context, snap) {
             if (snap.hasError) return ErrorView(error: snap.error!);
@@ -103,8 +117,96 @@ class _OrdersScreenState extends State<OrdersScreen> {
               },
             );
           },
+        );
+}
+
+/// Orders saved while offline: waiting, being sent, placed, or not placed and why.
+class _PendingOrders extends StatefulWidget {
+  const _PendingOrders({required this.onPlaced});
+
+  final VoidCallback onPlaced;
+
+  @override
+  State<_PendingOrders> createState() => _PendingOrdersState();
+}
+
+class _PendingOrdersState extends State<_PendingOrders> {
+  PendingOrders? _pending;
+  int _placed = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pending = SessionScope.of(context).pending;
+    if (pending != _pending) {
+      _pending?.removeListener(_changed);
+      _pending = pending..addListener(_changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pending?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final placed = _pending!.all.where((o) => o.status == PendingStatus.placed).length;
+    if (placed > _placed) widget.onPlaced();
+    _placed = placed;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = _pending?.all ?? const [];
+    if (orders.isEmpty) return const SizedBox.shrink();
+    return Card(
+      key: const ValueKey('pending-orders'),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Saved while offline', style: Theme.of(context).textTheme.titleMedium),
+            for (final o in orders)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_describe(o), key: ValueKey('pending-${o.key}')),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (_pending!.anyWaiting)
+                  FilledButton(
+                    onPressed: () => _pending!.sendWaiting(),
+                    child: const Text('Try now'),
+                  ),
+                const Spacer(),
+                if (orders.any((o) =>
+                    o.status == PendingStatus.placed || o.status == PendingStatus.failed))
+                  TextButton(onPressed: _pending!.clearFinished, child: const Text('Dismiss')),
+              ],
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  static String _describe(PendingOrder o) {
+    final what = [
+      if (o.seatIds.isNotEmpty) '${o.seatIds.length} seat${o.seatIds.length == 1 ? '' : 's'}',
+      if (o.products.isNotEmpty) '${o.products.values.fold(0, (a, b) => a + b)} item(s)',
+    ].join(' and ');
+    return switch (o.status) {
+      PendingStatus.waiting => '$what: waiting to be sent',
+      PendingStatus.sending => '$what: sending…',
+      PendingStatus.placed => '$what: placed as order #${o.order!.id}',
+      PendingStatus.failed => '$what: ${o.problem}',
+    };
+  }
 }
 
 class _CancelledChip extends StatelessWidget {
