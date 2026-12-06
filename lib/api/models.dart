@@ -12,6 +12,7 @@ class EventSummary {
     required this.venue,
     required this.startsAt,
     required this.availableSeats,
+    this.timeZone,
   });
 
   factory EventSummary.fromJson(Json json) => EventSummary(
@@ -20,6 +21,7 @@ class EventSummary {
         venue: json['venue'] as String,
         startsAt: DateTime.parse(json['starts_at'] as String),
         availableSeats: json['available_seats'] as int,
+        timeZone: json['time_zone'] as String?,
       );
 
   final int id;
@@ -27,6 +29,9 @@ class EventSummary {
   final String venue;
   final DateTime startsAt;
   final int availableSeats;
+
+  /// The venue's IANA time zone, such as America/Denver; null from an older API.
+  final String? timeZone;
 }
 
 class EventPage {
