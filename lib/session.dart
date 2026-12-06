@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'api/booking_api.dart';
 import 'api/models.dart';
+import 'logic/pending_orders.dart';
 
 /// Who is signed in. People sign in with an email and password, which starts
 /// a session on the server; the API client sends it with every request. The
@@ -13,6 +14,25 @@ import 'api/models.dart';
 class Session extends ChangeNotifier {
   Session(this.api) {
     api.onSessionEnded = _sessionEnded;
+    pending = PendingOrders(
+      send: (o) => api.createOrder(
+        o.seatIds,
+        _apiKey,
+        products: o.products,
+        promoCode: o.promoCode,
+        idempotencyKey: o.key,
+      ),
+    );
+  }
+
+  /// Checkouts saved while offline (logic/pending_orders.dart). Cleared on
+  /// sign-out: a saved order must never be placed for whoever signs in next.
+  late final PendingOrders pending;
+
+  @override
+  void dispose() {
+    pending.dispose();
+    super.dispose();
   }
 
   /// A demo account from the API's seed data, for the demo button. Null in
@@ -127,6 +147,7 @@ class Session extends ChangeNotifier {
     api.sessionToken = null;
     _apiKey = null;
     notice = null;
+    pending.forgetAll();
     notifyListeners();
     unawaited(refreshFlags());
   }

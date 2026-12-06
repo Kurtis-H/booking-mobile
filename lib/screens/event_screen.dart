@@ -9,6 +9,7 @@ import '../logic/checkout_key.dart';
 import '../logic/clock.dart';
 import '../logic/errors.dart';
 import '../logic/format.dart';
+import '../logic/pending_orders.dart';
 import '../logic/selection.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -284,29 +285,49 @@ class _EventScreenState extends State<EventScreen> {
       _buying = true;
       _notice = null;
     });
+    // Only what's on goes in the order: a feature switched off while the
+    // buyer was choosing takes what they'd picked out with it.
+    final products = session.flags.shop ? Map.of(_basket.quantities) : const <int, int>{};
+    final promoCode = session.flags.promoCodes ? _basket.promoCode : null;
+    final card = session.flags.cardCheckout ? _card.card : null;
+    String? key;
     try {
-      // Only what's on goes in the order: a feature switched off while the
-      // buyer was choosing takes what they'd picked out with it.
-      final products = session.flags.shop ? Map.of(_basket.quantities) : const <int, int>{};
-      final promoCode = session.flags.promoCodes ? _basket.promoCode : null;
+      key = _checkoutKey.keyFor({
+        'seats': _selected,
+        'products': products.map((id, n) => MapEntry('$id', n)),
+        'promo': promoCode,
+      });
       final order = await _api.createOrder(
         _selected,
         session.apiKey,
         products: products,
         promoCode: promoCode,
-        card: session.flags.cardCheckout ? _card.card : null,
-        idempotencyKey: _checkoutKey.keyFor({
-          'seats': _selected,
-          'products': products.map((id, n) => MapEntry('$id', n)),
-          'promo': promoCode,
-        }),
+        card: card,
+        idempotencyKey: key,
       );
+      session.pending.markPlaced(key, order);
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: order.id, justBought: true)),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isOffline && key != null) {
+        // Offline: save it to place when the API can be reached, with the
+        // same key, so it can't be placed twice. Never with a card.
+        if (card != null) {
+          setState(() => _notice = PendingOrders.cardNotSaved);
+        } else {
+          session.pending.save(
+            key: key,
+            seatIds: List.of(_selected),
+            products: products,
+            promoCode: promoCode,
+          );
+          setState(() => _notice = PendingOrders.saved);
+        }
+        return;
+      }
       setState(() => _notice = orderErrorMessage(e));
       if ((e.statusCode == 409 || e.statusCode == 404) && !isCheckoutKeyConflict(e)) {
         setState(() => _selected = []);
