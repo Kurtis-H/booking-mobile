@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:booking_mobile/api/booking_api.dart';
 import 'package:booking_mobile/app.dart';
 import 'package:booking_mobile/logic/errors.dart';
@@ -109,6 +111,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(byKey('promo-applied'), findsNothing);
       expect(find.text(r'Total: $25.00'), findsOneWidget);
+    });
+
+    testWidgets('can be removed while a new price is still on its way', (tester) async {
+      // Found exploring (mobile charter M1): removing the code mid-quote left
+      // the Apply button on "Checking…", disabled, for as long as you stayed.
+      final app = await pumpApp(tester, signedInAs: buyer, home: const ShopScreen());
+      await tapKey(tester, 'more-1001');
+      await applyCode(tester, 'shop5');
+      expect(byKey('promo-applied'), findsOneWidget);
+
+      final gate = app.backend.quoteGate = Completer<void>();
+      // Re-prices with the code, held in flight (pump, not settle: it never lands).
+      await tester.ensureVisible(byKey('more-1003'));
+      await tester.pump();
+      await tester.tap(byKey('more-1003'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Remove'));
+      await tester.pump();
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      gate.complete();
+      app.backend.quoteGate = null;
+      await tester.pumpAndSettle();
+
+      expect(byKey('promo-applied'), findsNothing);
+      if (byKey('promo-open').evaluate().isNotEmpty) await tapKey(tester, 'promo-open');
+      expect(find.text('Checking…'), findsNothing);
+      expect(tester.widget<FilledButton>(byKey('promo-apply')).onPressed, isNotNull);
     });
 
     testWidgets('are only offered once you are signed in', (tester) async {

@@ -57,6 +57,17 @@ void main() {
     expect(app.backend.seats.where((s) => s['id'] == 1).single['status'], 'available');
   });
 
+  // Found exploring (mobile charter M5): the event shows in venue time with
+  // its zone ("7:00 PM MST"), but the deadline was in the phone's time with no
+  // zone, so a buyer in New York read "until Fri, 9:00 PM" for a Sat 7 PM show
+  // and saw 22 hours, not 24. Times in the phone's zone now say which zone.
+  testWidgets('names the time zone of the cancellation deadline', (tester) async {
+    await openOrder(tester, [1]);
+    final zone = DateTime.now().timeZoneName;
+    final deadline = RegExp('Free cancellation until .+ ${RegExp.escape(zone)}\\.\$');
+    expect(find.textContaining(deadline), findsOneWidget);
+  });
+
   testWidgets('can be backed out of', (tester) async {
     final app = await openOrder(tester, [1]);
     await tester.tap(find.byKey(const ValueKey('cancel-order')));
