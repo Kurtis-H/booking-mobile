@@ -344,7 +344,7 @@ class _CancelSection extends StatelessWidget {
     }
     if (!order.canCancelAt(currentTime())) {
       return Text(
-        'Cancellations closed ${formatDateTime(order.cancelBy!)}, 24 hours before the event. '
+        'Cancellations closed ${formatDateTimeWithZone(order.cancelBy!)}, 24 hours before the event. '
         "If something's wrong, contact support and quote your reference.",
         key: const ValueKey('cancel-closed'),
         style: const TextStyle(color: Palette.muted),
@@ -355,7 +355,7 @@ class _CancelSection extends StatelessWidget {
       children: [
         Text(
           order.cancelBy != null
-              ? 'Free cancellation until ${formatDateTime(order.cancelBy!)}.'
+              ? 'Free cancellation until ${formatDateTimeWithZone(order.cancelBy!)}.'
               : 'You can cancel this order for a full refund.',
           style: const TextStyle(color: Palette.muted),
         ),

@@ -54,6 +54,9 @@ class Basket extends ChangeNotifier {
     promoCode = null;
     quote = null;
     promoProblem = null;
+    // Any quote still on its way is now stale and will be dropped, so nothing
+    // else will clear this: without it, Apply stayed on "Checking…".
+    pricing = false;
     _version++;
     notifyListeners();
   }
@@ -63,6 +66,15 @@ class Basket extends ChangeNotifier {
   Future<void> reprice(List<int> seatIds, String? apiKey) async {
     final code = promoCode;
     if (code == null) return;
+    if (seatIds.isEmpty && quantities.isEmpty) {
+      // Nothing to price, and the API refuses an empty quote: keep the code
+      // for whatever is picked next, with no discount until then.
+      _version++;
+      quote = null;
+      pricing = false;
+      notifyListeners();
+      return;
+    }
     await _price(seatIds, apiKey, code);
   }
 

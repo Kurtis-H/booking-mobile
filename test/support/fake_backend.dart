@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:booking_mobile/api/booking_api.dart';
@@ -276,6 +277,9 @@ class FakeBackend {
 
   static const holdFor = Duration(minutes: 10);
 
+  /// While set, POST /quote waits for it: a quote still in flight.
+  Completer<void>? quoteGate;
+
   /// The fake server's clock, for holds. Tests can fix it.
   DateTime Function() now = DateTime.now;
 
@@ -481,6 +485,7 @@ class FakeBackend {
     }
     if (request.method == 'POST' && path.length == 1 && path[0] == 'quote') {
       if (user == null) return json({'detail': 'Unknown API key'}, 401);
+      if (quoteGate case final gate?) await gate.future;
       final quoteBody = jsonDecode(request.body) as Map<String, dynamic>;
       // A quote is only a price: its schema has no card or address.
       if (quoteBody.containsKey('payment') || quoteBody.containsKey('shipping_address')) {
@@ -701,9 +706,18 @@ class FakeBackend {
         return json(_public(order), 201);
       }
       if (path.length == 1) {
-        final mine =
-            orders.where((o) => o['owner'] == user).toList().reversed.map(_public).toList();
-        return json({'items': mine, 'limit': 50, 'offset': 0});
+        // Newest first, a page at a time, as the API does.
+        final limit = int.tryParse(request.url.queryParameters['limit'] ?? '') ?? 20;
+        final offset = int.tryParse(request.url.queryParameters['offset'] ?? '') ?? 0;
+        final mine = orders
+            .where((o) => o['owner'] == user)
+            .toList()
+            .reversed
+            .skip(offset)
+            .take(limit)
+            .map(_public)
+            .toList();
+        return json({'items': mine, 'limit': limit, 'offset': offset});
       }
       final order =
           orders.where((o) => o['id'] == int.tryParse(path[1]) && o['owner'] == user).firstOrNull;

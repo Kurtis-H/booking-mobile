@@ -38,6 +38,11 @@ String formatDateTime(DateTime when, {bool utc = false}) {
   return '${_days[t.weekday - 1]}, ${_months[t.month - 1]} ${t.day}, ${t.year}, $hour12:$minute $period';
 }
 
+/// "Sat, Jan 2, 2027, 7:00 PM EST": the phone's time, saying which zone, for
+/// a time read next to an event's venue time (which names its own zone).
+String formatDateTimeWithZone(DateTime when) =>
+    '${formatDateTime(when)} ${when.toLocal().timeZoneName}';
+
 /// "1 seat", "3 seats".
 String pluralize(int count, String word) => '$count $word${count == 1 ? '' : 's'}';
 

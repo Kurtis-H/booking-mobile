@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:booking_mobile/api/booking_api.dart';
 import 'package:booking_mobile/app.dart';
 import 'package:booking_mobile/logic/errors.dart';
@@ -109,6 +111,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(byKey('promo-applied'), findsNothing);
       expect(find.text(r'Total: $25.00'), findsOneWidget);
+    });
+
+    testWidgets('can be removed while a new price is still on its way', (tester) async {
+      // Found exploring (mobile charter M1): removing the code mid-quote left
+      // the Apply button on "Checking…", disabled, for as long as you stayed.
+      final app = await pumpApp(tester, signedInAs: buyer, home: const ShopScreen());
+      await tapKey(tester, 'more-1001');
+      await applyCode(tester, 'shop5');
+      expect(byKey('promo-applied'), findsOneWidget);
+
+      final gate = app.backend.quoteGate = Completer<void>();
+      // Re-prices with the code, held in flight (pump, not settle: it never lands).
+      await tester.ensureVisible(byKey('more-1003'));
+      await tester.pump();
+      await tester.tap(byKey('more-1003'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Remove'));
+      await tester.pump();
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      gate.complete();
+      app.backend.quoteGate = null;
+      await tester.pumpAndSettle();
+
+      expect(byKey('promo-applied'), findsNothing);
+      if (byKey('promo-open').evaluate().isNotEmpty) await tapKey(tester, 'promo-open');
+      expect(find.text('Checking…'), findsNothing);
+      expect(tester.widget<FilledButton>(byKey('promo-apply')).onPressed, isNotNull);
+    });
+
+    testWidgets('are re-priced when released seats leave the basket', (tester) async {
+      // Found exploring (mobile charter M2): releasing a hold (or letting it run
+      // out) cleared the seats but kept the discount quoted with them, so it
+      // came off what was left: $15 parking less $4 showed $11.
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await tapKey(tester, 'more-1'); // Parking, $15
+      await applyCode(tester, 'WELCOME10');
+      expect(find.text(r'Total: $36.00'), findsOneWidget); // (25 + 15) less 10%
+
+      await tester.ensureVisible(find.text('Hold for 10 minutes'));
+      await tester.pump();
+      await tester.tap(find.text('Hold for 10 minutes'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.ensureVisible(find.text('Release'));
+      await tester.pump();
+      await tester.tap(find.text('Release'));
+      await tester.pumpAndSettle();
+
+      // Parking alone can't be priced (add-ons need a seat), so no discount
+      // applies: the $15, not $15 less the $4 quoted with the seat.
+      expect(find.text(r'Total: $11.00'), findsNothing);
+      expect(find.text(r'Total: $15.00'), findsOneWidget);
+    });
+
+    testWidgets('stay applied when the last seat is unpicked', (tester) async {
+      // Found exploring (mobile charter M1): re-pricing an empty basket asked
+      // the API for a quote of nothing, which it refuses, so the code was
+      // dropped with "We couldn't check that code".
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await applyCode(tester, 'WELCOME10');
+      await tester.ensureVisible(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pumpAndSettle();
+      expect(find.text(r'Total: $0.00'), findsOneWidget); // unpicked
+      expect(byKey('promo-applied'), findsOneWidget);
+      expect(find.text("We couldn't check that code. Please try again."), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('seat-R1-2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('seat-R1-2')));
+      await tester.pumpAndSettle();
+      final totals = tester.widgetList<Text>(find.textContaining('Total:')).map((t) => t.data);
+      expect(totals, [r'Total: $22.50']); // 25 less 10%
     });
 
     testWidgets('are only offered once you are signed in', (tester) async {
