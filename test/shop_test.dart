@@ -163,7 +163,10 @@ void main() {
       await tester.tap(find.text('Release'));
       await tester.pumpAndSettle();
 
-      expect(find.text(r'Total: $13.50'), findsOneWidget); // 15 less 10%
+      // Parking alone can't be priced (add-ons need a seat), so no discount
+      // applies: the $15, not $15 less the $4 quoted with the seat.
+      expect(find.text(r'Total: $11.00'), findsNothing);
+      expect(find.text(r'Total: $15.00'), findsOneWidget);
     });
 
     testWidgets('stay applied when the last seat is unpicked', (tester) async {
