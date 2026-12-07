@@ -166,6 +166,25 @@ void main() {
       expect(find.text(r'Total: $13.50'), findsOneWidget); // 15 less 10%
     });
 
+    testWidgets('stay applied when the last seat is unpicked', (tester) async {
+      // Found exploring (mobile charter M1): re-pricing an empty basket asked
+      // the API for a quote of nothing, which it refuses, so the code was
+      // dropped with "We couldn't check that code".
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await applyCode(tester, 'WELCOME10');
+      await tester.ensureVisible(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pumpAndSettle();
+      expect(byKey('promo-applied'), findsOneWidget);
+      expect(find.text("We couldn't check that code. Please try again."), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('seat-R1-2')));
+      await tester.pumpAndSettle();
+      expect(find.text(r'Total: $22.50'), findsOneWidget); // 25 less 10%
+    });
+
     testWidgets('are only offered once you are signed in', (tester) async {
       await pumpApp(tester, home: eventHome(1));
       expect(byKey('promo-open'), findsNothing);
