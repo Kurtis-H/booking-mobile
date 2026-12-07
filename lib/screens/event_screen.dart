@@ -192,8 +192,6 @@ class _EventScreenState extends State<EventScreen> {
         _notice =
             "Your hold ran out, so those seats are back on sale. Pick them again if they're still free.";
       });
-      // The seats left the basket: price what's left, without their discount.
-      _repriceBasket();
       unawaited(_reload());
     }
   }
@@ -234,7 +232,6 @@ class _EventScreenState extends State<EventScreen> {
         _selected = [];
         _holdNews = 'Your seats are released.';
       });
-      _repriceBasket();
       await _reload();
     } catch (e) {
       if (mounted) setState(() => _notice = holdErrorMessage(e));
@@ -334,7 +331,6 @@ class _EventScreenState extends State<EventScreen> {
       setState(() => _notice = orderErrorMessage(e));
       if ((e.statusCode == 409 || e.statusCode == 404) && !isCheckoutKeyConflict(e)) {
         setState(() => _selected = []);
-        _repriceBasket();
         await _reload();
       } else if (e.statusCode == 403) {
         await session.refreshFlags();
