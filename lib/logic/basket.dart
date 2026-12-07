@@ -54,6 +54,9 @@ class Basket extends ChangeNotifier {
     promoCode = null;
     quote = null;
     promoProblem = null;
+    // Any quote still on its way is now stale and will be dropped, so nothing
+    // else will clear this: without it, Apply stayed on "Checking…".
+    pricing = false;
     _version++;
     notifyListeners();
   }

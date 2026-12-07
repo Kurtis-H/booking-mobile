@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api/booking_api.dart';
 import '../api/models.dart';
 import '../logic/format.dart';
 import '../logic/pending_orders.dart';
@@ -18,16 +19,53 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   Future<List<Order>>? _future;
 
+  /// Pages after the first, loaded on request.
+  final List<Order> _older = [];
+  bool _loadingOlder = false;
+  Object? _olderError;
+
+  /// False once a page comes back short: there's nothing older.
+  bool _mayHaveOlder = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _future ??= _firstPage();
+  }
+
+  Future<List<Order>> _firstPage() async {
     final session = SessionScope.of(context);
-    _future ??= session.api.listOrders(session.apiKey);
+    final page = await session.api.listOrders(session.apiKey);
+    _mayHaveOlder = page.length == BookingApi.ordersPerPage;
+    return page;
   }
 
   void _refresh() {
+    setState(() {
+      _older.clear();
+      _olderError = null;
+      _future = _firstPage();
+    });
+  }
+
+  Future<void> _loadOlder(int shown) async {
     final session = SessionScope.of(context);
-    setState(() => _future = session.api.listOrders(session.apiKey));
+    setState(() {
+      _loadingOlder = true;
+      _olderError = null;
+    });
+    try {
+      final page = await session.api.listOrders(session.apiKey, offset: shown);
+      if (!mounted) return;
+      setState(() {
+        _older.addAll(page);
+        _mayHaveOlder = page.length == BookingApi.ordersPerPage;
+      });
+    } on Object catch (e) {
+      if (mounted) setState(() => _olderError = e);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
   }
 
   @override
@@ -46,15 +84,36 @@ class _OrdersScreenState extends State<OrdersScreen> {
         builder: (context, snap) {
           if (snap.hasError) return ErrorView(error: snap.error!);
           if (!snap.hasData) return const LoadingView(label: 'Loading your orders…');
-          final orders = snap.data!;
+          // An order placed meanwhile shifts the pages by one; show it once.
+          final seen = <int>{};
+          final orders = [...snap.data!, ..._older].where((o) => seen.add(o.id)).toList();
+          final shown = snap.data!.length + _older.length;
           if (orders.isEmpty) {
             return const Center(child: Text("You haven't bought anything yet."));
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
-            itemCount: orders.length,
+            itemCount: orders.length + (_mayHaveOlder ? 1 : 0),
             separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, i) {
+              if (i == orders.length) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_olderError != null)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text("We couldn't load older orders. Please try again.",
+                            style: TextStyle(color: Palette.bad)),
+                      ),
+                    OutlinedButton(
+                      key: const ValueKey('orders-more'),
+                      onPressed: _loadingOlder ? null : () => _loadOlder(shown),
+                      child: Text(_loadingOlder ? 'Loading…' : 'Show older orders'),
+                    ),
+                  ],
+                );
+              }
               final order = orders[i];
               return Card(
                 clipBehavior: Clip.antiAlias,
