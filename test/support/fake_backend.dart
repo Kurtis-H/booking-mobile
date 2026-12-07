@@ -367,11 +367,47 @@ class FakeBackend {
   int? _stockLeft(int id) => _product(id)['stock_left'] as int?;
 
   /// The API's seeded promo codes (app/seed.py in api-performance-lab).
-  static const promoCodes = <String, ({int? percentOff, int? amountOffCents, String appliesTo, int minTotalCents, int? maxUses, bool expired})>{
-    'WELCOME10': (percentOff: 10, amountOffCents: null, appliesTo: 'all', minTotalCents: 0, maxUses: null, expired: false),
-    'SEATS20': (percentOff: 20, amountOffCents: null, appliesTo: 'seats', minTotalCents: 0, maxUses: 500, expired: false),
-    'SHOP5': (percentOff: null, amountOffCents: 500, appliesTo: 'products', minTotalCents: 2000, maxUses: null, expired: false),
-    'EXPIRED': (percentOff: 50, amountOffCents: null, appliesTo: 'all', minTotalCents: 0, maxUses: null, expired: true),
+  static const promoCodes = <String,
+      ({
+    int? percentOff,
+    int? amountOffCents,
+    String appliesTo,
+    int minTotalCents,
+    int? maxUses,
+    bool expired
+  })>{
+    'WELCOME10': (
+      percentOff: 10,
+      amountOffCents: null,
+      appliesTo: 'all',
+      minTotalCents: 0,
+      maxUses: null,
+      expired: false
+    ),
+    'SEATS20': (
+      percentOff: 20,
+      amountOffCents: null,
+      appliesTo: 'seats',
+      minTotalCents: 0,
+      maxUses: 500,
+      expired: false
+    ),
+    'SHOP5': (
+      percentOff: null,
+      amountOffCents: 500,
+      appliesTo: 'products',
+      minTotalCents: 2000,
+      maxUses: null,
+      expired: false
+    ),
+    'EXPIRED': (
+      percentOff: 50,
+      amountOffCents: null,
+      appliesTo: 'all',
+      minTotalCents: 0,
+      maxUses: null,
+      expired: true
+    ),
   };
 
   /// A promo code's discount, by the API's rules (app/shop.py): codes are
