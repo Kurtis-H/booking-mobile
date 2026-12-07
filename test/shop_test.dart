@@ -178,8 +178,10 @@ void main() {
       await tester.pump();
       await applyCode(tester, 'WELCOME10');
       await tester.ensureVisible(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
       await tester.pumpAndSettle();
+      expect(find.text(r'Total: $0.00'), findsOneWidget); // unpicked
       expect(byKey('promo-applied'), findsOneWidget);
       expect(find.text("We couldn't check that code. Please try again."), findsNothing);
 
