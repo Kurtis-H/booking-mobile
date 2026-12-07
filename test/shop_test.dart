@@ -183,9 +183,12 @@ void main() {
       expect(byKey('promo-applied'), findsOneWidget);
       expect(find.text("We couldn't check that code. Please try again."), findsNothing);
 
+      await tester.ensureVisible(find.byKey(const ValueKey('seat-R1-2')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('seat-R1-2')));
       await tester.pumpAndSettle();
-      expect(find.text(r'Total: $22.50'), findsOneWidget); // 25 less 10%
+      final totals = tester.widgetList<Text>(find.textContaining('Total:')).map((t) => t.data);
+      expect(totals, [r'Total: $22.50']); // 25 less 10%
     });
 
     testWidgets('are only offered once you are signed in', (tester) async {
