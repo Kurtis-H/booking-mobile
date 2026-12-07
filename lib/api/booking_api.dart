@@ -232,8 +232,7 @@ class BookingApi {
   /// Your orders, newest first, a page at a time: [offset] skips that many.
   Future<List<Order>> listOrders(String? apiKey, {int offset = 0}) async {
     final query = offset == 0 ? '' : '&offset=$offset';
-    final page =
-        await _send('GET', '/orders?limit=$ordersPerPage$query', apiKey: apiKey) as Json;
+    final page = await _send('GET', '/orders?limit=$ordersPerPage$query', apiKey: apiKey) as Json;
     return (page['items'] as List<dynamic>).map((o) => Order.fromJson(o as Json)).toList();
   }
 
