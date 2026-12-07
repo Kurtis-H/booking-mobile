@@ -141,6 +141,31 @@ void main() {
       expect(tester.widget<FilledButton>(byKey('promo-apply')).onPressed, isNotNull);
     });
 
+    testWidgets('are re-priced when released seats leave the basket', (tester) async {
+      // Found exploring (mobile charter M2): releasing a hold (or letting it run
+      // out) cleared the seats but kept the discount quoted with them, so it
+      // came off what was left: $15 parking less $4 showed $11.
+      await pumpApp(tester, signedInAs: buyer, home: eventHome(1));
+      await tester.tap(find.byKey(const ValueKey('seat-R1-1')));
+      await tester.pump();
+      await tapKey(tester, 'more-1'); // Parking, $15
+      await applyCode(tester, 'WELCOME10');
+      expect(find.text(r'Total: $36.00'), findsOneWidget); // (25 + 15) less 10%
+
+      await tester.ensureVisible(find.text('Hold for 10 minutes'));
+      await tester.pump();
+      await tester.tap(find.text('Hold for 10 minutes'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.ensureVisible(find.text('Release'));
+      await tester.pump();
+      await tester.tap(find.text('Release'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(r'Total: $13.50'), findsOneWidget); // 15 less 10%
+    });
+
     testWidgets('are only offered once you are signed in', (tester) async {
       await pumpApp(tester, home: eventHome(1));
       expect(byKey('promo-open'), findsNothing);
