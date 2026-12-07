@@ -93,8 +93,10 @@ Every push and pull request runs:
 * **Analyze, unit, widget and golden tests:** `dart format` check, `flutter analyze`, tests with the coverage gate (including the consumer contract, which must match the committed `pacts/` file), and a self-test of the integration-run script with fake `flutter` and `adb` commands
 * **Build the Android app:** a debug APK, then the release checks. A release build without a key must fail, and a release APK built with a throwaway key must be signed with that key and must not contain the demo key
 * **Integration tests and Maestro on an emulator:** starts Postgres and the booking API, boots an Android 14 emulator, runs `integration_test` through [`tool/run_integration_tests.sh`](tool/run_integration_tests.sh), then installs the APK and runs every Maestro flow
-* **Release size and cold start:** a release APK for x86_64 only, timed over ten cold starts with Android's own `am start -W` (the median is the number to compare) ([`tool/measure_startup.sh`](tool/measure_startup.sh)), on the same emulator settings as [booking-rn](https://github.com/Kurtis-H/booking-rn), the React Native version, so the two compare fairly ([the comparison](https://github.com/Kurtis-H/booking-rn#compared-with-the-flutter-app))
+* **Release size and cold start** (on main, weekly and on demand; it's a benchmark against booking-rn, not a check on each change): a release APK for x86_64 only, timed over ten cold starts with Android's own `am start -W` (the median is the number to compare) ([`tool/measure_startup.sh`](tool/measure_startup.sh)), on the same emulator settings as [booking-rn](https://github.com/Kurtis-H/booking-rn), the React Native version, so the two compare fairly ([the comparison](https://github.com/Kurtis-H/booking-rn#compared-with-the-flutter-app))
 * **CodeQL** for the workflows (CodeQL doesn't analyze Dart), and Dependabot for pub, Gradle and Actions
+
+Gradle's dependencies and a booted emulator snapshot are cached between runs, and a newer push to a pull request cancels its older run.
 
 ## How this was built
 

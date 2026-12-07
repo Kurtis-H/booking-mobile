@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # The release size and cold-start comparison runs here and on main, not on
+    # every pull request.
+    - cron: "29 8 * * 4"
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -13,6 +17,11 @@ on:
 
 permissions:
   contents: read
+
+# A newer push to the same pull request replaces this run; runs on main finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   update-goldens:
@@ -95,6 +104,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Gradle's dependencies and wrapper, keyed by the build files.
+          cache: gradle
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -137,6 +148,9 @@ jobs:
 
   size-and-startup:
     name: Release size and cold start (compared with booking-rn)
+    # A benchmark against booking-rn, not a check on a change: on main, weekly
+    # and on demand. Six minutes a pull request saved.
+    if: github.event_name != 'pull_request' && !inputs.update_goldens
     # Same conditions as booking-rn's CI: a release build for x86_64 only, the same emulator
     # settings (API 34, 4 cores, 4 GB, default device), and the same am start -W measurement.
     runs-on: ubuntu-latest
@@ -147,6 +161,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Gradle's dependencies and wrapper, keyed by the build files.
+          cache: gradle
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -217,6 +233,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Gradle's dependencies and wrapper, keyed by the build files.
+          cache: gradle
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -237,6 +255,30 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # A booted emulator snapshot, made once and reused: boots in seconds
+      # instead of a cold start each run (the runner action's documented setup).
+      - name: Cache the emulator snapshot
+        id: avd-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-pixel_6
+      - name: Make the emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          profile: pixel_6
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Snapshot made."
       - name: Integration tests, then Maestro flows
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -251,7 +293,9 @@ jobs:
           # 2 GB) left system apps too slow to respond.
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Boot from the cached snapshot, and leave it as it was.
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Each stage has its own time limit, so a hang fails in minutes.
           script: |
             # Don't let a slow system app's "isn't responding" dialog cover the screen.
