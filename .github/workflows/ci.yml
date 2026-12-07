@@ -77,6 +77,14 @@ jobs:
         run: flutter test --coverage
       - name: At least 80% line coverage
         run: dart run tool/check_coverage.dart coverage/lcov.info 80
+      - name: The pricing cases are the API's own
+        # test/pricing_cases_test.dart runs test/fixtures/pricing-cases.json, a
+        # copy of api-performance-lab's. If the API's cases change, this fails
+        # until the copy (and the fake) catch up.
+        shell: bash
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Kurtis-H/api-performance-lab/main/contracts/pricing-cases.json \
+            | diff -u - test/fixtures/pricing-cases.json
       - name: The committed consumer contract is up to date
         # The contract tests rewrite pacts/; api-performance-lab replays it from main.
         run: |
