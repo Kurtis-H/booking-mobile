@@ -366,22 +366,80 @@ class FakeBackend {
 
   int? _stockLeft(int id) => _product(id)['stock_left'] as int?;
 
-  /// WELCOME10: 10% off everything. SHOP5: $5 off products over $20. EXPIRED.
-  ({int discount, String? problem}) _promo(String? code, int seatsCents, int productsCents) {
-    if (code == null) return (discount: 0, problem: null);
-    switch (code.toUpperCase()) {
-      case 'WELCOME10':
-        return (discount: (seatsCents + productsCents) ~/ 10, problem: null);
-      case 'SHOP5':
-        if (productsCents < 2000) {
-          return (discount: 0, problem: r'That promo code needs an order of at least $20.00');
-        }
-        return (discount: 500, problem: null);
-      case 'EXPIRED':
-        return (discount: 0, problem: 'That promo code has expired');
-      default:
-        return (discount: 0, problem: "That promo code isn't valid");
+  /// The API's seeded promo codes (app/seed.py in api-performance-lab).
+  static const promoCodes = <String,
+      ({
+    int? percentOff,
+    int? amountOffCents,
+    String appliesTo,
+    int minTotalCents,
+    int? maxUses,
+    bool expired
+  })>{
+    'WELCOME10': (
+      percentOff: 10,
+      amountOffCents: null,
+      appliesTo: 'all',
+      minTotalCents: 0,
+      maxUses: null,
+      expired: false
+    ),
+    'SEATS20': (
+      percentOff: 20,
+      amountOffCents: null,
+      appliesTo: 'seats',
+      minTotalCents: 0,
+      maxUses: 500,
+      expired: false
+    ),
+    'SHOP5': (
+      percentOff: null,
+      amountOffCents: 500,
+      appliesTo: 'products',
+      minTotalCents: 2000,
+      maxUses: null,
+      expired: false
+    ),
+    'EXPIRED': (
+      percentOff: 50,
+      amountOffCents: null,
+      appliesTo: 'all',
+      minTotalCents: 0,
+      maxUses: null,
+      expired: true
+    ),
+  };
+
+  /// A promo code's discount, by the API's rules (app/shop.py): codes are
+  /// case-insensitive, a percentage rounds down to the cent, a fixed amount is
+  /// never more than what it applies to, and the minimum counts the whole order.
+  /// test/pricing_cases_test.dart checks this against the API's own cases.
+  ({int discount, String? problem}) promoFor(String? code, int seatsCents, int productsCents) {
+    if (code == null || code.isEmpty) return (discount: 0, problem: null);
+    final upper = code.toUpperCase();
+    final promo = promoCodes[upper];
+    if (promo == null) return (discount: 0, problem: "That promo code isn't valid");
+    if (promo.expired) return (discount: 0, problem: 'That promo code has expired');
+    if (promo.maxUses case final max? when (promoUses[upper] ?? 0) >= max) {
+      return (discount: 0, problem: 'That promo code has been used up');
     }
+    final eligible = switch (promo.appliesTo) {
+      'seats' => seatsCents,
+      'products' => productsCents,
+      _ => seatsCents + productsCents,
+    };
+    if (eligible == 0) {
+      final what = promo.appliesTo == 'seats' ? 'seats' : 'add-ons and merch';
+      return (discount: 0, problem: 'That promo code only applies to $what');
+    }
+    if (seatsCents + productsCents < promo.minTotalCents) {
+      final dollars = (promo.minTotalCents / 100).toStringAsFixed(2);
+      return (discount: 0, problem: 'That promo code needs an order of at least \$$dollars');
+    }
+    final discount = promo.percentOff != null
+        ? eligible * promo.percentOff! ~/ 100
+        : (promo.amountOffCents! < eligible ? promo.amountOffCents! : eligible);
+    return (discount: discount, problem: null);
   }
 
   /// Set to make the next order fail with this status (and optional Retry-After).
@@ -872,7 +930,7 @@ class FakeBackend {
       }
     }
     final code = (body['promo_code'] as String?)?.toUpperCase();
-    final promo = _promo(code, seatsCents, productsCents);
+    final promo = promoFor(code, seatsCents, productsCents);
     if (promo.problem case final problem?) return fail(problem);
     return (
       seatsCents: seatsCents,
