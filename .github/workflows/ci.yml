@@ -74,7 +74,7 @@ jobs:
       - name: Static analysis
         run: flutter analyze
       - name: Tests with coverage
-        run: flutter test --coverage
+        run: mkdir -p reports && flutter test --coverage --file-reporter json:reports/flutter.json
       - name: At least 80% line coverage
         run: dart run tool/check_coverage.dart coverage/lcov.info 80
       - name: The pricing cases are the API's own
@@ -102,6 +102,12 @@ jobs:
         with:
           name: golden-failures
           path: test/**/failures/
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            flutter Unit, widget and golden tests: reports/flutter.json
 
   build:
     name: Build the Android app
